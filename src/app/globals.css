@@ -1,26 +1,107 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Core brand palette */
+  --color-bg: #ffffff;
+  --color-surface: #ffffff;
+  --color-gallery-bg: #f3f4f6;
+  --color-navy: #0b1f3a;
+  --color-navy-muted: rgba(11, 31, 58, 0.72);
+  --color-navy-subtle: rgba(11, 31, 58, 0.5);
+  --color-border: rgba(11, 31, 58, 0.12);
+
+  /* Brand accents from Alliance logo */
+  --color-orange: #f28c28;
+  --color-blue: #1e6fd9;
+  --color-green: #3ba55d;
+
+  /* Continuous scroll-linked background colour stops */
+  --bg-stop-white: #ffffff;
+  --bg-stop-cream: #f3f2ea;
+  --bg-stop-blue: #eef4fd;
+  --bg-stop-orange: #fff4e6;
+  --bg-stop-green: #eaf6ee;
+
+  /* Accent tints (aligned with background stops) */
+  --color-orange-tint: var(--bg-stop-orange);
+  --color-blue-tint: var(--bg-stop-blue);
+  --color-green-tint: var(--bg-stop-green);
+  --color-navy-tint: var(--bg-stop-blue);
+
+  /* Semantic tokens */
+  --background: var(--color-bg);
+  --foreground: var(--color-navy);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-brand-navy: var(--color-navy);
+  --color-brand-orange: var(--color-orange);
+  --color-brand-blue: var(--color-blue);
+  --color-brand-green: var(--color-green);
+  --color-gallery-bg: var(--color-gallery-bg);
+  --font-sans: var(--font-inter-tight), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-instrument-serif), ui-serif, Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background-color: var(--bg-stop-white);
+  color: var(--color-navy);
+  scroll-padding-top: 64px;
+  scroll-behavior: auto;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: transparent;
+  color: var(--color-navy);
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection {
+  background-color: var(--color-orange);
+  color: #ffffff;
+}
+
+/* Marquee continuous scroll (fallback/CSS-driven alongside GSAP) */
+@keyframes marquee-left {
+  0% {
+    transform: translate3d(0%, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+@keyframes marquee-right {
+  0% {
+    transform: translate3d(-50%, 0, 0);
+  }
+  100% {
+    transform: translate3d(0%, 0, 0);
+  }
+}
+
+.animate-marquee-left {
+  animation: marquee-left 36s linear infinite;
+}
+
+.animate-marquee-right {
+  animation: marquee-right 40s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee-left,
+  .animate-marquee-right {
+    animation: none;
+  }
+}
+
+/* Accessible focus outline */
+:focus-visible {
+  outline: 2px solid var(--color-blue);
+  outline-offset: 3px;
 }

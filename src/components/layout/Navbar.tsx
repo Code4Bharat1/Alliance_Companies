@@ -1,0 +1,115 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { siteContent } from "@/data/content";
+import { scrollToSection, scrollToTop } from "@/lib/scroll";
+import Logo from "@/components/ui/Logo";
+
+export function Navbar() {
+  const [reducedMotion, setReducedMotion] = useState(false);
+  const [viewportMode, setViewportMode] = useState<"desktop" | "tablet" | "mobile">("desktop");
+
+  useEffect(() => {
+    const motionMq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const desktopMq = window.matchMedia("(min-width: 1024px)");
+    const tabletMq = window.matchMedia("(min-width: 768px)");
+
+    const sync = () => {
+      setReducedMotion(motionMq.matches);
+      if (desktopMq.matches) {
+        setViewportMode("desktop");
+      } else if (tabletMq.matches) {
+        setViewportMode("tablet");
+      } else {
+        setViewportMode("mobile");
+      }
+    };
+
+    sync();
+    motionMq.addEventListener("change", sync);
+    desktopMq.addEventListener("change", sync);
+    tabletMq.addEventListener("change", sync);
+
+    return () => {
+      motionMq.removeEventListener("change", sync);
+      desktopMq.removeEventListener("change", sync);
+      tabletMq.removeEventListener("change", sync);
+    };
+  }, []);
+
+  const handleNavClick = (href: string) => {
+    scrollToSection(href);
+  };
+
+  const isPinnedHeroMode = viewportMode === "desktop" && !reducedMotion;
+
+  return (
+    <header className="fixed top-0 left-0 right-0 z-[60] h-14 md:h-16 py-0 pointer-events-none">
+        {/* Navbar white/blur background & thin border (sits below logo and controls) */}
+        <div
+          id="navbar-backdrop"
+          className={`absolute inset-0 z-0 bg-[var(--color-bg)]/92 backdrop-blur-md border-b border-[var(--color-border)] ${
+            isPinnedHeroMode ? "opacity-0" : "opacity-100"
+          }`}
+          aria-hidden="true"
+        />
+
+        <div className="relative z-20 mx-auto flex h-full max-w-7xl items-center justify-between px-6 sm:px-10 py-0">
+          {/* Left: Dock target placeholder sized for <Logo size={8.5} /> (~170px x 40px) */}
+          <div
+            id="logo-dock"
+            className="relative flex items-center pointer-events-auto"
+            style={
+              viewportMode !== "mobile"
+                ? {
+                    width: "170px",
+                    height: "40px",
+                  }
+                : undefined
+            }
+          >
+            {/* Single <Logo /> element: size=64 fixed on desktop pinned mode; size=8.5 tablet/reducedMotion; size=7 compact mobile */}
+            <a
+              id="brand-logo"
+              href="#hero"
+              onClick={(e) => {
+                e.preventDefault();
+                scrollToTop();
+              }}
+              aria-label={siteContent.brand.name}
+              className={
+                isPinnedHeroMode
+                  ? "fixed top-0 left-0 z-[60] block pointer-events-auto origin-top-left [transform:translate3d(calc(50vw-22%),calc(40vh-22%),0)_scale(0.44)] focus-visible:rounded-md"
+                  : "relative flex items-center pointer-events-auto focus-visible:rounded-md"
+              }
+            >
+              {isPinnedHeroMode ? (
+                <Logo size={64} />
+              ) : viewportMode === "mobile" ? (
+                <Logo size={7} compact />
+              ) : (
+                <Logo size={8.5} />
+              )}
+            </a>
+          </div>
+
+          {/* Right: Our Companies CTA */}
+          <nav
+            id="navbar-cta"
+            aria-label={siteContent.footer.navLabel}
+            className={`flex items-center pointer-events-auto ${
+              isPinnedHeroMode ? "opacity-0 invisible" : "opacity-100"
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => handleNavClick("#companies")}
+              className="inline-flex items-center gap-2 rounded-full bg-[var(--color-navy)] px-4 py-2 text-xs sm:text-sm font-semibold text-white transition-colors duration-200 hover:bg-[var(--color-orange)] cursor-pointer"
+            >
+              <span>{siteContent.nav.ctaLabel}</span>
+            </button>
+          </nav>
+        </div>
+      </header>
+  );
+}
