@@ -28,14 +28,11 @@ export interface JourneyItem {
 
 export interface CompanyItem {
   id: string;
-  number: string;
   name: string;
+  logo: string;
   taglinePrefix: string;
   taglineAccent: string;
   description: string;
-  services: string[];
-  image: string;
-  alt: string;
   url: string;
   accentVar: string;
   tintVar: string;
@@ -121,7 +118,7 @@ export const siteContent = {
     eyebrow: "Our Journey",
     title: "Fourteen years of momentum",
     subtitle:
-      "Milestones that shaped Alliance Group and launched four dedicated ventures across education, industry partnerships, and student growth.",
+      "Milestones that shaped Alliance Group and launched four dedicated ventures across EdTech, software, higher education, and institutional growth.",
     items: [
       {
         id: "founding-2011",
@@ -158,8 +155,8 @@ export const siteContent = {
         year: "2015",
         milestone: "Launch of Nexcore Institute",
         caption: "2015 — Launch of Nexcore Institute",
-        quote: "Hands-on technical mastery designed for the modern workforce.",
-        emphasis: ["technical", "mastery"],
+        quote: "Practical, industry-led degrees built for a tech-driven future.",
+        emphasis: ["industry-led", "tech-driven"],
         image:
           "https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=1100&q=80",
         alt: "Mentor guiding students through a practical technology workshop",
@@ -189,7 +186,7 @@ export const siteContent = {
         year: "2019",
         milestone: "Nexcore Alliance formed",
         caption: "2019 — Nexcore Alliance formed",
-        quote: "Aligning academic institutions with global enterprise needs.",
+        quote: "Custom software, AI and cloud for businesses ready to scale.",
         image:
           "https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=1200&q=80",
         alt: "Leadership and strategy team reviewing institutional growth plans",
@@ -204,7 +201,7 @@ export const siteContent = {
         year: "2021",
         milestone: "Student Alliance goes nationwide",
         caption: "2021 — Student Alliance goes nationwide",
-        quote: "Opening transparent admissions and career pathways for every learner.",
+        quote: "Bringing smart classrooms and STEM labs to schools across India.",
         image:
           "https://images.unsplash.com/photo-1523580494863-6f3031224c94?auto=format&fit=crop&w=1000&q=80",
         alt: "Graduating students celebrating academic milestones on campus",
@@ -232,8 +229,8 @@ export const siteContent = {
       {
         id: "edumomentum-2024",
         year: "2024",
-        milestone: "EduMomentum unveiled",
-        caption: "2024 — EduMomentum unveiled",
+        milestone: "Edu-Momentum unveiled",
+        caption: "2024 — Edu-Momentum unveiled",
         quote: "Empowering universities to scale enrolments with data and clarity.",
         image:
           "https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&w=1100&q=80",
@@ -267,49 +264,16 @@ export const siteContent = {
     subtitle:
       "Each Alliance Group company operates with deep domain focus while sharing one commitment to student and institutional success.",
     visitLabel: "Visit website",
-    servicesLabel: "Core Focus",
-    totalLabel: "04",
   },
   companies: [
     {
-      id: "nexcore-institute",
-      number: "01",
-      name: "Nexcore Institute",
-      taglinePrefix: "Industry-aligned technical ",
-      taglineAccent: "mastery",
-      description:
-        "Nexcore Institute prepares emerging professionals through immersive, project-driven education in software engineering, cloud systems, data science, and applied digital craft.",
-      services: [
-        "Career-ready technical bootcamps & diploma tracks",
-        "Live industry capstone labs & code mentorship",
-        "Employer-verified skill assessments",
-        "Dedicated placement & portfolio coaching",
-      ],
-      image:
-        "https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?auto=format&fit=crop&w=1400&q=80",
-      alt: "Students working on modern engineering and software systems at Nexcore Institute",
-      url: "https://nexcoreinstitute.org",
-      accentVar: "var(--color-orange)",
-      tintVar: "var(--color-orange-tint)",
-      accentHex: "#F28C28",
-    },
-    {
       id: "nexcore-alliance",
-      number: "02",
       name: "Nexcore Alliance",
-      taglinePrefix: "Strategic industry & campus ",
-      taglineAccent: "partnerships",
+      logo: "/logo/nexcore_alliance_cropped.png",
+      taglinePrefix: "Custom software built to ",
+      taglineAccent: "scale",
       description:
-        "Nexcore Alliance connects forward-thinking enterprises with academic ecosystems, co-designing talent pipelines, R&D collaborations, and bespoke corporate upskilling programmes.",
-      services: [
-        "Enterprise-academia curriculum co-creation",
-        "Corporate technology upskilling & workshops",
-        "University innovation & incubation cells",
-        "Global talent deployment advisory",
-      ],
-      image:
-        "https://images.unsplash.com/photo-1600880292203-757bb62b4baf?auto=format&fit=crop&w=1400&q=80",
-      alt: "Corporate and academic leaders collaborating across a modern conference table",
+        "Nexcore Alliance is a Mumbai-based IT partner building custom software, SaaS platforms, AI solutions, cloud infrastructure and Odoo ERP for businesses ready to grow digitally.",
       url: "https://nexcorealliance.com",
       accentVar: "var(--color-blue)",
       tintVar: "var(--color-blue-tint)",
@@ -317,44 +281,39 @@ export const siteContent = {
     },
     {
       id: "student-alliance",
-      number: "03",
       name: "Student Alliance",
-      taglinePrefix: "Guided admissions & student ",
-      taglineAccent: "empowerment",
+      logo: "/logo/student_alliance_cropped.png",
+      taglinePrefix: "Powering India's smart ",
+      taglineAccent: "classrooms",
       description:
-        "Student Alliance stands beside learners and families at every academic crossroads—providing transparent university counselling, scholarship guidance, and community support.",
-      services: [
-        "1-on-1 domestic & international admissions advisory",
-        "Scholarship, merit & financial aid navigation",
-        "Career aptitude mapping & stream selection",
-        "Peer mentorship & alumni network access",
-      ],
-      image:
-        "https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1400&q=80",
-      alt: "Diverse group of students smiling and studying together on campus",
-      url: "https://studentalliance.in",
+        "Student Alliance has been India's EdTech transformation partner since 2011, equipping schools, colleges and boardrooms with interactive panels, STEM labs and digital infrastructure.",
+      url: "https://studentalliancellp.com",
       accentVar: "var(--color-green)",
       tintVar: "var(--color-green-tint)",
       accentHex: "#3BA55D",
     },
     {
-      id: "edumomentum",
-      number: "04",
-      name: "EduMomentum",
-      taglinePrefix: "Accelerating institutional ",
-      taglineAccent: "growth",
+      id: "nexcore-institute",
+      name: "Nexcore Institute",
+      logo: "/logo/nexcore_institute.png",
+      taglinePrefix: "Degrees for a tech-driven ",
+      taglineAccent: "future",
       description:
-        "EduMomentum equips colleges, ed-tech ventures, and training academies with strategic marketing, admissions operations, and analytics that convert awareness into thriving cohorts.",
-      services: [
-        "Full-funnel institutional enrolment strategy",
-        "Brand positioning & digital outreach campaigns",
-        "CRM workflow automation & counsellor enablement",
-        "Market intelligence & cohort analytics",
-      ],
-      image:
-        "https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1400&q=80",
-      alt: "Analytics dashboard and growth strategy workspace for educational institutions",
-      url: "https://edumomentum.com",
+        "Nexcore Institute of Technology in Kurla West, Mumbai offers degree programs in AI & Data Science and Multimedia & Animation, built on practical, industry-led learning.",
+      url: "https://nexcoreinstitute.org",
+      accentVar: "var(--color-orange)",
+      tintVar: "var(--color-orange-tint)",
+      accentHex: "#F28C28",
+    },
+    {
+      id: "edu-momentum",
+      name: "Edu-Momentum",
+      logo: "/logo/edumomentum_cropped.png",
+      taglinePrefix: "Empowering education through ",
+      taglineAccent: "innovation",
+      description:
+        "Edu-Momentum bridges traditional learning and modern technology through STEM programs, coding and data science courses, and job-oriented training for students and educators.",
+      url: "https://www.edumomentum.com",
       accentVar: "var(--color-navy)",
       tintVar: "var(--color-navy-tint)",
       accentHex: "#0B1F3A",

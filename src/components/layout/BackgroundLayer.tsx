@@ -122,9 +122,10 @@ export function BackgroundLayer() {
       if (!BG_CONFIG.enableTween) return;
       bindInstantSwitch("#journey", stops.cream, stops.white, "top 60%");
       bindInstantSwitch("#companies", stops.blue, stops.cream, "top 60%");
-      bindInstantSwitch("#nexcore-alliance", stops.orange, stops.blue);
-      bindInstantSwitch("#student-alliance", stops.green, stops.orange);
-      bindInstantSwitch("#edumomentum", stops.blue, stops.green);
+      // By position, not company id, so renaming/reordering companies can't break it
+      bindInstantSwitch("#companies-stage > article:nth-child(2)", stops.orange, stops.blue);
+      bindInstantSwitch("#companies-stage > article:nth-child(3)", stops.green, stops.orange);
+      bindInstantSwitch("#companies-stage > article:nth-child(4)", stops.blue, stops.green);
       bindInstantSwitch("footer", stops.white, stops.blue, "top 75%");
     };
 

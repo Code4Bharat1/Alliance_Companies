@@ -72,7 +72,7 @@ export function Statement() {
     >
       <div className="mx-auto max-w-5xl text-center flex flex-col items-center gap-8 sm:gap-10">
         {/* Since 2011 laurel badge */}
-        <div className="inline-flex items-center gap-2.5 rounded-full border border-[var(--color-border)] px-4 py-1.5 text-xs font-bold uppercase tracking-[0.2em] text-[var(--color-navy)]">
+        <div className="inline-flex items-center gap-2.5 rounded-full border border-[var(--color-border)] px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-navy)]">
           {/* Left laurel sprig */}
           <svg
             viewBox="0 0 24 24"

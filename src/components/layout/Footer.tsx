@@ -29,7 +29,7 @@ export function Footer() {
 
           {/* Navigation */}
           <div className="md:col-span-3 space-y-3">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--color-navy-subtle)]">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--color-navy-subtle)]">
               {siteContent.footer.navLabel}
             </p>
             <ul className="space-y-2.5">
@@ -52,7 +52,7 @@ export function Footer() {
 
           {/* 4 Companies */}
           <div className="md:col-span-4 space-y-3">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--color-navy-subtle)]">
+            <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--color-navy-subtle)]">
               {siteContent.footer.companiesLabel}
             </p>
             <ul className="space-y-2.5">

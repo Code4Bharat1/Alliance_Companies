@@ -1363,14 +1363,14 @@ export function JourneyGallery() {
                 }}
               >
                 <p
-                  className="font-bold uppercase tracking-[0.2em] text-[var(--color-blue)]"
+                  className="font-semibold uppercase tracking-[0.2em] text-[var(--color-blue)]"
                   style={{ fontSize: "calc(0.75 * var(--u))" }}
                 >
                   {siteContent.journey.eyebrow}
                 </p>
                 <h2
                   id="journey-heading"
-                  className="font-extrabold tracking-tight text-[var(--color-navy)] leading-[1.03]"
+                  className="font-bold tracking-tight text-[var(--color-navy)] leading-[1.03]"
                   style={{ fontSize: "calc(3.4 * var(--u))" }}
                 >
                   {siteContent.journey.title}
@@ -1576,13 +1576,13 @@ export function JourneyGallery() {
                       <div className="final-exit-text-left">
                         <div className="final-fade-left space-y-3">
                           <p
-                            className="font-bold uppercase tracking-[0.2em] text-[var(--color-orange)]"
+                            className="font-semibold uppercase tracking-[0.2em] text-[var(--color-orange)]"
                             style={{ fontSize: "calc(0.75 * var(--u))" }}
                           >
                             {itemFinal.year}
                           </p>
                           <h3
-                            className="font-extrabold tracking-tight text-[var(--color-navy)] leading-[1.04]"
+                            className="font-bold tracking-tight text-[var(--color-navy)] leading-[1.04]"
                             style={{ fontSize: "calc(3.15 * var(--u))" }}
                           >
                             {finalHeadlineWords.map((word, idx) => {
@@ -1657,12 +1657,12 @@ export function JourneyGallery() {
       <div className={reducedMotion ? "block" : "lg:hidden"}>
         <div className="mx-auto max-w-7xl py-16 sm:py-24 px-6 sm:px-10">
           <div className="max-w-3xl mb-14 sm:mb-16 space-y-4">
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--color-blue)]">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-blue)]">
               {siteContent.journey.eyebrow}
             </p>
             <h2
               id={reducedMotion ? "journey-heading" : undefined}
-              className="text-4xl sm:text-5xl font-extrabold tracking-tight text-[var(--color-navy)] leading-[1.05]"
+              className="text-4xl sm:text-5xl font-bold tracking-tight text-[var(--color-navy)] leading-[1.05]"
             >
               {siteContent.journey.title}
             </h2>
@@ -1696,7 +1696,7 @@ export function JourneyGallery() {
                   </div>
 
                   <figcaption className="space-y-2 px-1">
-                    <span className="text-xs sm:text-sm font-bold uppercase tracking-[0.14em] text-[var(--color-navy)]">
+                    <span className="text-xs sm:text-sm font-semibold uppercase tracking-[0.14em] text-[var(--color-navy)]">
                       {item.caption}
                     </span>
                     <blockquote className="font-serif italic text-lg sm:text-xl text-[var(--color-navy-muted)] leading-snug">

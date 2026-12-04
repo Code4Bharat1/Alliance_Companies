@@ -41,7 +41,7 @@
   --color-brand-blue: var(--color-blue);
   --color-brand-green: var(--color-green);
   --color-gallery-bg: var(--color-gallery-bg);
-  --font-sans: var(--font-inter-tight), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-satoshi), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-instrument-serif), ui-serif, Georgia, serif;
 }
 

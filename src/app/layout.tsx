@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
-import { Inter_Tight, Instrument_Serif, Montserrat } from "next/font/google";
+import { Instrument_Serif, Montserrat } from "next/font/google";
+import localFont from "next/font/local";
 import "./globals.css";
 import { siteContent } from "@/data/content";
 import { ScrollReset } from "@/components/layout/ScrollReset";
 
-const interTight = Inter_Tight({
-  variable: "--font-inter-tight",
-  subsets: ["latin"],
-  weight: ["400", "500", "600", "700", "800"],
+// Satoshi (Fontshare, ITF Free Font License) — variable, weights 300–900
+const satoshi = localFont({
+  src: "./fonts/Satoshi-Variable.woff2",
+  variable: "--font-satoshi",
+  weight: "300 900",
   display: "swap",
 });
 
@@ -39,7 +41,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${interTight.variable} ${instrumentSerif.variable} ${montserrat.variable}`}
+      className={`${satoshi.variable} ${instrumentSerif.variable} ${montserrat.variable}`}
     >
       <body className="min-h-screen text-[var(--color-navy)] font-sans antialiased">
         <ScrollReset />

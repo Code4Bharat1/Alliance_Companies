@@ -232,10 +232,10 @@ export function Hero() {
             : "lg:hidden relative z-[2] flex flex-col items-center text-center px-6 gap-2"
         }
       >
-        <span className="text-xs font-bold uppercase tracking-[0.22em] text-[var(--color-orange)]">
+        <span className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--color-orange)]">
           {siteContent.brand.since}
         </span>
-        <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--color-navy)] max-w-xl leading-[1.08]">
+        <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-[var(--color-navy)] max-w-xl leading-[1.08]">
           {siteContent.brand.name}
         </h1>
       </div>

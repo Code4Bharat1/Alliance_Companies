@@ -97,12 +97,12 @@ export function CompaniesStack() {
       {/* Intro band above stacked full-viewport pages */}
       <div className="mx-auto max-w-7xl px-6 sm:px-10 pt-[14vh] pb-12 sm:pb-14">
         <div className="max-w-3xl space-y-4">
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--color-green)]">
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-green)]">
             {siteContent.companiesSection.eyebrow}
           </p>
           <h2
             id="companies-heading"
-            className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-[var(--color-navy)] leading-[1.05]"
+            className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[var(--color-navy)] leading-[1.05]"
           >
             {siteContent.companiesSection.title}
           </h2>
@@ -123,9 +123,7 @@ export function CompaniesStack() {
             key={company.id}
             company={company}
             index={index}
-            totalLabel={siteContent.companiesSection.totalLabel}
             visitLabel={siteContent.companiesSection.visitLabel}
-            servicesLabel={siteContent.companiesSection.servicesLabel}
           />
         ))}
       </div>

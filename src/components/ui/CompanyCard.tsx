@@ -5,17 +5,13 @@ import type { CompanyItem } from "@/data/content";
 
 interface CompanyCardProps {
   company: CompanyItem;
-  totalLabel: string;
   visitLabel: string;
-  servicesLabel: string;
   index: number;
 }
 
 export function CompanyCard({
   company,
-  totalLabel,
   visitLabel,
-  servicesLabel,
   index,
 }: CompanyCardProps) {
   return (
@@ -31,23 +27,10 @@ export function CompanyCard({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* Left column: details */}
           <div className="lg:col-span-6 flex flex-col justify-between gap-6">
-            <div className="flex items-center gap-4">
-              <span
-                className="inline-flex items-center justify-center rounded-full px-3.5 py-1 text-xs font-semibold tracking-widest uppercase text-white"
-                style={{ backgroundColor: company.accentVar }}
-              >
-                {company.number} / {totalLabel}
-              </span>
-              <span
-                className="h-px flex-1 max-w-[120px] bg-[var(--color-border)]"
-                aria-hidden="true"
-              />
-            </div>
-
             <div className="space-y-3">
               <h3
                 id={`company-title-${company.id}`}
-                className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-[var(--color-navy)] leading-[1.03]"
+                className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[var(--color-navy)] leading-[1.03]"
               >
                 {company.name}
               </h3>
@@ -65,27 +48,6 @@ export function CompanyCard({
             <p className="text-base sm:text-lg text-[var(--color-navy-muted)] leading-relaxed max-w-xl">
               {company.description}
             </p>
-
-            <div className="space-y-3 pt-1">
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-[var(--color-navy-subtle)]">
-                {servicesLabel}
-              </p>
-              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                {company.services.map((service) => (
-                  <li
-                    key={service}
-                    className="flex items-start gap-2.5 text-sm sm:text-[15px] text-[var(--color-navy)] leading-snug"
-                  >
-                    <span
-                      className="mt-1.5 h-2 w-2 shrink-0 rounded-full"
-                      style={{ backgroundColor: company.accentVar }}
-                      aria-hidden="true"
-                    />
-                    <span>{service}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
 
             <div className="pt-2">
               <a
@@ -115,22 +77,18 @@ export function CompanyCard({
             </div>
           </div>
 
-          {/* Right column: visual */}
+          {/* Right column: company logo */}
           <div className="lg:col-span-6">
             <div className="relative aspect-[4/3] lg:aspect-[5/4] w-full overflow-hidden rounded-2xl border border-[var(--color-border)] bg-white">
-              <Image
-                src={company.image}
-                alt={company.alt}
-                fill
-                loading="lazy"
-                sizes="(max-width: 1024px) 100vw, 48vw"
-                className="object-cover"
-              />
-              <div
-                className="absolute bottom-4 left-4 rounded-full px-3.5 py-1.5 text-xs font-semibold tracking-wider uppercase bg-white/90 text-[var(--color-navy)] backdrop-blur-sm"
-                aria-hidden="true"
-              >
-                {company.number} · {company.name}
+              <div className="absolute inset-x-[15%] inset-y-[25%]">
+                <Image
+                  src={company.logo}
+                  alt={`${company.name} logo`}
+                  fill
+                  loading="lazy"
+                  sizes="(max-width: 1024px) 70vw, 34vw"
+                  className="object-contain"
+                />
               </div>
             </div>
           </div>
