@@ -2,85 +2,110 @@
 
 import { useEffect, useRef } from "react";
 import { siteContent } from "@/data/content";
-import { gsap, prefersReducedMotion } from "@/lib/gsap";
+import { gsap, ScrollTrigger, prefersReducedMotion } from "@/lib/gsap";
 import { CompanyCard } from "@/components/ui/CompanyCard";
+import { CompaniesChapters } from "@/components/sections/CompaniesChapters";
 
 export function CompaniesStack() {
   const sectionRef = useRef<HTMLElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
+    const section = sectionRef.current;
     const stage = stageRef.current;
-    if (!stage || prefersReducedMotion()) return;
+    if (!section || !stage || prefersReducedMotion()) return;
 
     const mm = gsap.matchMedia();
 
-    mm.add("(min-width: 1024px)", () => {
+    // Mobile / Tablet (<1024px): natural vertical flow, per-card once-only reveals
+    mm.add("(max-width: 1023px)", () => {
+      const introItems = gsap.utils.toArray<HTMLElement>(
+        ".companies-mobile-intro",
+        section
+      );
+      if (introItems.length) {
+        gsap.set(introItems, { opacity: 0, y: 20 });
+        ScrollTrigger.create({
+          trigger: introItems[0],
+          start: "top 88%",
+          once: true,
+          onEnter: () => {
+            gsap.to(introItems, {
+              opacity: 1,
+              y: 0,
+              duration: 0.6,
+              stagger: 0.06,
+              ease: "power3.out",
+              clearProps: "transform",
+            });
+          },
+        });
+      }
+
       const sheets = gsap.utils.toArray<HTMLElement>(".company-sheet", stage);
-      if (sheets.length < 2) return;
-
-      // Stack cards cleanly on top of sheet 0
-      gsap.set(sheets, {
-        position: "absolute",
-        inset: 0,
-        yPercent: (i: number) => (i === 0 ? 0 : 100),
-        opacity: (i: number) => (i === 0 ? 1 : 0),
-      });
-
-      const tl = gsap.timeline({
-        scrollTrigger: {
-          trigger: stage,
-          start: "top top",
-          end: () => `+=${window.innerHeight * (sheets.length - 1) * 1.15}`,
-          pin: true,
-          scrub: true,
-          anticipatePin: 1,
-          invalidateOnRefresh: true,
-        },
-      });
-
-      sheets.forEach((sheet, idx) => {
-        if (idx === 0) return;
-        const prevSheet = sheets[idx - 1];
-        const prevInner = prevSheet.querySelector<HTMLElement>(
-          ".company-sheet-inner"
+      sheets.forEach((sheet) => {
+        const imageEl = sheet.querySelector<HTMLElement>(".company-card-image");
+        const textItems = gsap.utils.toArray<HTMLElement>(
+          ".company-card-stagger",
+          sheet
         );
+        const ctaEl = sheet.querySelector<HTMLElement>(".company-card-cta");
 
-        const stepStart = idx - 1;
+        if (imageEl) gsap.set(imageEl, { opacity: 0, y: 24 });
+        if (textItems.length) gsap.set(textItems, { opacity: 0, y: 18 });
+        if (ctaEl) gsap.set(ctaEl, { opacity: 0, y: 14 });
 
-        tl.to(
-          sheet,
-          {
-            yPercent: 0,
-            opacity: 1,
-            ease: "none",
-            duration: 1,
-          },
-          stepStart
-        );
+        const cardTl = gsap.timeline({ paused: true });
 
-        tl.to(
-          prevSheet,
-          {
-            scale: 0.94,
-            opacity: 0,
-            ease: "none",
-            duration: 0.65,
-          },
-          stepStart
-        );
-
-        if (prevInner) {
-          tl.to(
-            prevInner,
+        if (imageEl) {
+          cardTl.to(
+            imageEl,
             {
-              y: -24,
-              ease: "none",
-              duration: 0.8,
+              opacity: 1,
+              y: 0,
+              duration: 0.65,
+              ease: "power3.out",
+              clearProps: "transform",
             },
-            stepStart
+            0
           );
         }
+
+        if (textItems.length) {
+          cardTl.to(
+            textItems,
+            {
+              opacity: 1,
+              y: 0,
+              duration: 0.55,
+              stagger: 0.06,
+              ease: "power3.out",
+              clearProps: "transform",
+            },
+            0.08
+          );
+        }
+
+        if (ctaEl) {
+          cardTl.to(
+            ctaEl,
+            {
+              opacity: 1,
+              y: 0,
+              duration: 0.5,
+              ease: "power3.out",
+              clearProps: "transform",
+            },
+            0.28
+          );
+        }
+
+        ScrollTrigger.create({
+          trigger: sheet,
+          start: "top 85%",
+          once: true,
+          onEnter: () => cardTl.play(),
+        });
       });
     });
 
@@ -94,29 +119,26 @@ export function CompaniesStack() {
       aria-labelledby="companies-heading"
       className="relative z-10 bg-transparent"
     >
-      {/* Intro band above stacked full-viewport pages */}
-      <div className="mx-auto max-w-7xl px-6 sm:px-10 pt-[14vh] pb-12 sm:pb-14">
+      {/* Mobile / Tablet (<1024px) header block */}
+      <div className="lg:hidden mx-auto max-w-7xl px-6 sm:px-10 pt-[14vh] pb-12 sm:pb-14">
         <div className="max-w-3xl space-y-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-green)]">
+          <p className="companies-mobile-intro text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-green)]">
             {siteContent.companiesSection.eyebrow}
           </p>
-          <h2
-            id="companies-heading"
-            className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[var(--color-navy)] leading-[1.05]"
-          >
+          <h2 className="companies-mobile-intro text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[var(--color-navy)] leading-[1.05]">
             {siteContent.companiesSection.title}
           </h2>
-          <p className="text-base sm:text-lg text-[var(--color-navy-muted)] leading-relaxed">
+          <p className="companies-mobile-intro text-base sm:text-lg text-[var(--color-navy-muted)] leading-relaxed">
             {siteContent.companiesSection.subtitle}
           </p>
         </div>
       </div>
 
-      {/* Stacked overlapping pages stage (pinned on lg+, natural stack on mobile/tablet) */}
+      {/* Mobile / Tablet (<1024px): existing natural vertical CompanyCard stack */}
       <div
         id="companies-stage"
         ref={stageRef}
-        className="relative w-full lg:h-[100svh] lg:overflow-hidden flex flex-col lg:block"
+        className="lg:hidden relative w-full flex flex-col"
       >
         {siteContent.companies.map((company, index) => (
           <CompanyCard
@@ -127,6 +149,9 @@ export function CompaniesStack() {
           />
         ))}
       </div>
+
+      {/* Desktop (>=1024px): pinned CompaniesChapters colour-flood scenes */}
+      <CompaniesChapters />
     </section>
   );
 }

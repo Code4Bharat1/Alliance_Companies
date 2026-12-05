@@ -93,6 +93,16 @@ body {
   animation: marquee-right 40s linear infinite;
 }
 
+@media (max-width: 1023px) {
+  .animate-marquee-left {
+    animation-duration: 54s;
+  }
+
+  .animate-marquee-right {
+    animation-duration: 60s;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-marquee-left,
   .animate-marquee-right {

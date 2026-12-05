@@ -27,7 +27,7 @@ export function CompanyCard({
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
           {/* Left column: details */}
           <div className="lg:col-span-6 flex flex-col justify-between gap-6">
-            <div className="space-y-3">
+            <div className="company-card-stagger space-y-3">
               <h3
                 id={`company-title-${company.id}`}
                 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[var(--color-navy)] leading-[1.03]"
@@ -45,11 +45,11 @@ export function CompanyCard({
               </p>
             </div>
 
-            <p className="text-base sm:text-lg text-[var(--color-navy-muted)] leading-relaxed max-w-xl">
+            <p className="company-card-stagger text-base sm:text-lg text-[var(--color-navy-muted)] leading-relaxed max-w-xl">
               {company.description}
             </p>
 
-            <div className="pt-2">
+            <div className="company-card-cta pt-2">
               <a
                 href={company.url}
                 target="_blank"
@@ -78,7 +78,7 @@ export function CompanyCard({
           </div>
 
           {/* Right column: company logo */}
-          <div className="lg:col-span-6">
+          <div className="company-card-image lg:col-span-6">
             <div className="relative aspect-[4/3] lg:aspect-[5/4] w-full overflow-hidden rounded-2xl border border-[var(--color-border)] bg-white">
               <div className="absolute inset-x-[15%] inset-y-[25%]">
                 <Image

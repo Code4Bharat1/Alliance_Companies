@@ -6,6 +6,7 @@ let registered = false;
 export function ensureGsapRegistered() {
   if (typeof window !== "undefined" && !registered) {
     gsap.registerPlugin(ScrollTrigger);
+    ScrollTrigger.config({ ignoreMobileResize: true });
     registered = true;
   }
 }

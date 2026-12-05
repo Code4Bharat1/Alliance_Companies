@@ -29,34 +29,41 @@ export function SignatureStroke({
       return;
     }
 
-    const ctx = gsap.context(() => {
-      gsap.set(path, {
-        strokeDasharray: length,
-        strokeDashoffset: length,
-      });
+    const mm = gsap.matchMedia();
 
-      if (variant === "hero") {
+    if (variant === "hero") {
+      mm.add("all", () => {
+        gsap.set(path, {
+          strokeDasharray: length,
+          strokeDashoffset: length,
+        });
         gsap.to(path, {
           strokeDashoffset: 0,
           duration: 1.5,
           delay: 0.25,
           ease: "power3.out",
         });
-      } else {
+      });
+    } else {
+      mm.add("(max-width: 1023px)", () => {
+        gsap.set(path, {
+          strokeDasharray: length,
+          strokeDashoffset: length,
+        });
         gsap.to(path, {
           strokeDashoffset: 0,
-          duration: 1.0,
-          ease: "power2.out",
+          duration: 0.7,
+          ease: "power3.out",
           scrollTrigger: {
             trigger: path,
             start: "top 88%",
             once: true,
           },
         });
-      }
-    });
+      });
+    }
 
-    return () => ctx.revert();
+    return () => mm.revert();
   }, [variant, animateOnMount]);
 
   if (variant === "mini") {

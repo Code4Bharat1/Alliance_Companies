@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { siteContent } from "@/data/content";
-import { gsap } from "@/lib/gsap";
+import { gsap, ScrollTrigger } from "@/lib/gsap";
 import { Marquee } from "@/components/ui/Marquee";
 
 export function Hero() {
@@ -10,6 +10,7 @@ export function Hero() {
   const marqueeRow1Ref = useRef<HTMLDivElement | null>(null);
   const marqueeRow2Ref = useRef<HTMLDivElement | null>(null);
   const logoSlotRef = useRef<HTMLDivElement | null>(null);
+  const mobileHeadingRef = useRef<HTMLDivElement | null>(null);
   const scrollHintRef = useRef<HTMLDivElement | null>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
 
@@ -28,6 +29,7 @@ export function Hero() {
     const marqueeRow1 = marqueeRow1Ref.current;
     const marqueeRow2 = marqueeRow2Ref.current;
     const logoSlot = logoSlotRef.current;
+    const mobileHeading = mobileHeadingRef.current;
     const scrollHint = scrollHintRef.current;
     const brandLogo = document.getElementById("brand-logo");
     const logoDock = document.getElementById("logo-dock");
@@ -195,6 +197,39 @@ export function Hero() {
       return () => ctx.revert();
     });
 
+    mm.add("(max-width: 1023px)", () => {
+      if (mobileHeading) {
+        gsap.fromTo(
+          mobileHeading,
+          { opacity: 0, y: 18 },
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.6,
+            ease: "power3.out",
+            clearProps: "transform",
+          }
+        );
+      }
+
+      if (scrollHint) {
+        gsap.set(scrollHint, { opacity: 1, y: 0 });
+        ScrollTrigger.create({
+          trigger: section,
+          start: "top -16px",
+          once: true,
+          onEnter: () => {
+            gsap.to(scrollHint, {
+              opacity: 0,
+              y: -12,
+              duration: 0.5,
+              ease: "power3.out",
+            });
+          },
+        });
+      }
+    });
+
     return () => mm.revert();
   }, [reducedMotion]);
 
@@ -226,6 +261,7 @@ export function Hero() {
       )}
 
       <div
+        ref={mobileHeadingRef}
         className={
           reducedMotion
             ? "relative z-[2] flex flex-col items-center text-center px-6 gap-2"

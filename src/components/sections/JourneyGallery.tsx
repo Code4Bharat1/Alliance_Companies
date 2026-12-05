@@ -563,6 +563,8 @@ export function JourneyGallery() {
   const clipBoxRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const panelGroupRef = useRef<HTMLDivElement | null>(null);
+  const mobileStackRef = useRef<HTMLDivElement | null>(null);
+  const mobileFinalRef = useRef<HTMLDivElement | null>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
 
   useEffect(() => {
@@ -1296,6 +1298,230 @@ export function JourneyGallery() {
       };
     });
 
+    // MOBILE / TABLET (<1024px): once-only vertical card reveals + highlighter wipes + 1s Final Panel wipe
+    mm.add("(max-width: 1023px)", () => {
+      const mobileStack = mobileStackRef.current;
+      if (!mobileStack) return;
+
+      const introItems = gsap.utils.toArray<HTMLElement>(
+        ".mobile-journey-intro",
+        mobileStack
+      );
+      if (introItems.length) {
+        gsap.set(introItems, { opacity: 0, y: 20 });
+        ScrollTrigger.create({
+          trigger: introItems[0],
+          start: "top 88%",
+          once: true,
+          onEnter: () => {
+            gsap.to(introItems, {
+              opacity: 1,
+              y: 0,
+              duration: 0.6,
+              stagger: 0.06,
+              ease: "power3.out",
+              clearProps: "transform",
+            });
+          },
+        });
+      }
+
+      const cards = gsap.utils.toArray<HTMLElement>(
+        ".mobile-journey-card",
+        mobileStack
+      );
+
+      cards.forEach((card) => {
+        const photoEl = card.querySelector<HTMLElement>(".mobile-card-photo");
+        const quoteEl = card.querySelector<HTMLElement>(".mobile-card-quote");
+        const textEl = card.querySelector<HTMLElement>(".mobile-wipe-text");
+        const barEl = card.querySelector<HTMLElement>(".mobile-wipe-bar");
+
+        if (photoEl) gsap.set(photoEl, { opacity: 0, y: 24 });
+        if (quoteEl) gsap.set(quoteEl, { opacity: 0, y: 12 });
+        if (textEl) gsap.set(textEl, { clipPath: "inset(0 100% 0 0)" });
+        if (barEl) {
+          gsap.set(barEl, {
+            scaleX: 0,
+            autoAlpha: 0,
+            transformOrigin: "left center",
+          });
+        }
+
+        const cardTl = gsap.timeline({ paused: true });
+
+        if (photoEl) {
+          cardTl.to(
+            photoEl,
+            {
+              opacity: 1,
+              y: 0,
+              duration: 0.6,
+              ease: "power3.out",
+              clearProps: "transform",
+            },
+            0
+          );
+        }
+
+        if (barEl) {
+          cardTl
+            .set(barEl, { autoAlpha: 1, transformOrigin: "left center" }, 0.05)
+            .to(
+              barEl,
+              {
+                scaleX: 1,
+                duration: 0.25,
+                ease: "power3.out",
+              },
+              0.05
+            )
+            .set(barEl, { transformOrigin: "right center" }, 0.3)
+            .to(
+              barEl,
+              {
+                scaleX: 0,
+                duration: 0.35,
+                ease: "power3.out",
+              },
+              0.3
+            )
+            .set(barEl, { autoAlpha: 0 }, 0.65);
+        }
+
+        if (textEl) {
+          cardTl.to(
+            textEl,
+            {
+              clipPath: "inset(0 0% 0 0)",
+              duration: 0.3,
+              ease: "power3.out",
+            },
+            0.12
+          );
+        }
+
+        if (quoteEl) {
+          cardTl.to(
+            quoteEl,
+            {
+              opacity: 1,
+              y: 0,
+              duration: 0.5,
+              ease: "power3.out",
+              clearProps: "transform",
+            },
+            0.16
+          );
+        }
+
+        ScrollTrigger.create({
+          trigger: card,
+          start: "top 88%",
+          once: true,
+          onEnter: () => cardTl.play(),
+        });
+      });
+
+      const mobileFinal = mobileFinalRef.current;
+      if (mobileFinal) {
+        const coverMasks = gsap.utils.toArray<HTMLElement>(
+          ".mobile-final-cover-mask",
+          mobileFinal
+        );
+        const accentWord = mobileFinal.querySelector<HTMLElement>(
+          ".mobile-final-accent"
+        );
+        const ctaEl = mobileFinal.querySelector<HTMLElement>(
+          ".mobile-final-cta"
+        );
+        const finalImgs = gsap.utils.toArray<HTMLElement>(
+          ".mobile-final-img",
+          mobileFinal
+        );
+
+        gsap.set(coverMasks, { clipPath: "inset(0 0% 0 0)", autoAlpha: 1 });
+        if (accentWord) {
+          gsap.set(accentWord, { clipPath: "inset(0 100% 0 0)", autoAlpha: 0 });
+        }
+        if (ctaEl) gsap.set(ctaEl, { autoAlpha: 0, y: 14 });
+        if (finalImgs.length) gsap.set(finalImgs, { autoAlpha: 0, y: 20 });
+
+        const mobileFinalTl = gsap.timeline({ paused: true });
+
+        if (coverMasks.length) {
+          const staggerStep = coverMasks.length > 1 ? 0.055 : 0;
+          const wipeTotal =
+            0.55 + Math.max(0, coverMasks.length - 1) * staggerStep;
+          mobileFinalTl
+            .to(
+              coverMasks,
+              {
+                clipPath: "inset(0 0% 0 100%)",
+                duration: 0.55,
+                stagger: staggerStep,
+                ease: "power3.out",
+              },
+              0
+            )
+            .set(coverMasks, { autoAlpha: 0 }, wipeTotal);
+        }
+
+        if (accentWord) {
+          mobileFinalTl.to(
+            accentWord,
+            {
+              clipPath: "inset(0 0% 0 0)",
+              autoAlpha: 1,
+              duration: 0.5,
+              ease: "power3.out",
+            },
+            0.35
+          );
+        }
+
+        if (ctaEl) {
+          mobileFinalTl.to(
+            ctaEl,
+            {
+              autoAlpha: 1,
+              y: 0,
+              duration: 0.5,
+              ease: "power3.out",
+              clearProps: "transform",
+            },
+            0.48
+          );
+        }
+
+        if (finalImgs.length) {
+          mobileFinalTl.to(
+            finalImgs,
+            {
+              autoAlpha: 1,
+              y: 0,
+              duration: 0.6,
+              stagger: 0.08,
+              ease: "power3.out",
+              clearProps: "transform",
+            },
+            0.4
+          );
+        }
+
+        ScrollTrigger.create({
+          trigger: mobileFinal,
+          start: "top 55%",
+          once: true,
+          onEnter: () => mobileFinalTl.play(),
+        });
+
+        return () => {
+          mobileFinalTl.kill();
+        };
+      }
+    });
+
     let cancelled = false;
     const refreshAfterLoad = () => {
       if (!cancelled) ScrollTrigger.refresh();
@@ -1654,25 +1880,28 @@ export function JourneyGallery() {
       )}
 
       {/* MOBILE / TABLET (<1024px) OR prefers-reduced-motion: Simple Vertical Card Stack */}
-      <div className={reducedMotion ? "block" : "lg:hidden"}>
+      <div
+        ref={mobileStackRef}
+        className={reducedMotion ? "block" : "lg:hidden"}
+      >
         <div className="mx-auto max-w-7xl py-16 sm:py-24 px-6 sm:px-10">
           <div className="max-w-3xl mb-14 sm:mb-16 space-y-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-blue)]">
+            <p className="mobile-journey-intro text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-blue)]">
               {siteContent.journey.eyebrow}
             </p>
             <h2
               id={reducedMotion ? "journey-heading" : undefined}
-              className="text-4xl sm:text-5xl font-bold tracking-tight text-[var(--color-navy)] leading-[1.05]"
+              className="mobile-journey-intro text-4xl sm:text-5xl font-bold tracking-tight text-[var(--color-navy)] leading-[1.05]"
             >
               {siteContent.journey.title}
             </h2>
-            <p className="text-base sm:text-lg text-[var(--color-navy-muted)] leading-relaxed">
+            <p className="mobile-journey-intro text-base sm:text-lg text-[var(--color-navy-muted)] leading-relaxed">
               {siteContent.journey.subtitle}
             </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-y-12 md:gap-x-8 items-start">
-            {siteContent.journey.items.map((item, idx) => {
+            {siteContent.journey.items.slice(0, 8).map((item, idx) => {
               const sizeConfig = MOBILE_SIZE_CONFIG[item.size];
               const strokeColor =
                 SIGNATURE_COLORS[idx % SIGNATURE_COLORS.length];
@@ -1680,10 +1909,10 @@ export function JourneyGallery() {
               return (
                 <figure
                   key={item.id}
-                  className={`${sizeConfig.span} flex flex-col gap-4`}
+                  className={`mobile-journey-card ${sizeConfig.span} flex flex-col gap-4`}
                 >
                   <div
-                    className={`relative w-full ${sizeConfig.aspect} overflow-hidden rounded-2xl bg-white border border-[var(--color-border)]`}
+                    className={`mobile-card-photo relative w-full ${sizeConfig.aspect} overflow-hidden rounded-2xl bg-white border border-[var(--color-border)]`}
                   >
                     <Image
                       src={item.image}
@@ -1696,22 +1925,117 @@ export function JourneyGallery() {
                   </div>
 
                   <figcaption className="space-y-2 px-1">
-                    <span className="text-xs sm:text-sm font-semibold uppercase tracking-[0.14em] text-[var(--color-navy)]">
-                      {item.caption}
+                    <span className="mobile-card-label relative inline-block w-fit max-w-full overflow-hidden">
+                      <span className="mobile-wipe-text block text-xs sm:text-sm font-semibold uppercase tracking-[0.14em] text-[var(--color-navy)]">
+                        {item.caption}
+                      </span>
+                      {!reducedMotion && (
+                        <span
+                          className="mobile-wipe-bar pointer-events-none absolute left-0 right-0 top-1/2 -translate-y-1/2 h-[0.95em] w-full bg-[var(--color-orange)]"
+                          aria-hidden="true"
+                        />
+                      )}
                     </span>
-                    <blockquote className="font-serif italic text-lg sm:text-xl text-[var(--color-navy-muted)] leading-snug">
+                    <blockquote className="mobile-card-quote font-serif italic text-lg sm:text-xl text-[var(--color-navy-muted)] leading-snug">
                       “{item.quote}”
                     </blockquote>
                     <SignatureStroke
                       variant="mini"
                       color={strokeColor}
-                      animateOnMount={false}
+                      animateOnMount={!reducedMotion}
                       className="-mt-0.5"
                     />
                   </figcaption>
                 </figure>
               );
             })}
+          </div>
+
+          {/* Mobile Final Panel ("Four ventures, one shared standard") */}
+          <div
+            ref={mobileFinalRef}
+            className="mt-16 sm:mt-20 pt-8 border-t border-[var(--color-border)] space-y-6"
+          >
+            <div className="space-y-3">
+              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--color-orange)]">
+                {itemFinal.year}
+              </p>
+              <h3 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-[var(--color-navy)] leading-[1.04]">
+                {finalHeadlineWords.map((word, idx) => {
+                  const isAccent = idx === finalHeadlineWords.length - 1;
+                  return (
+                    <span
+                      key={`${word}-${idx}`}
+                      className="relative inline-block mr-[0.22em] overflow-hidden align-bottom"
+                    >
+                      <span
+                        className={
+                          isAccent
+                            ? "mobile-final-accent inline-block font-serif italic font-normal text-[var(--color-orange)]"
+                            : "inline-block"
+                        }
+                      >
+                        {word}
+                      </span>
+                      {!isAccent && !reducedMotion && (
+                        <span
+                          className="mobile-final-cover-mask pointer-events-none absolute inset-0 bg-[var(--color-navy)]"
+                          aria-hidden="true"
+                        />
+                      )}
+                    </span>
+                  );
+                })}
+              </h3>
+            </div>
+
+            <div className="space-y-2 text-base sm:text-lg text-[var(--color-navy-muted)] leading-relaxed max-w-xl">
+              {finalDescLines.map((line, idx) => (
+                <div key={idx} className="relative overflow-hidden">
+                  <p>{line}</p>
+                  {!reducedMotion && (
+                    <span
+                      className="mobile-final-cover-mask pointer-events-none absolute inset-0 bg-[var(--color-navy)]"
+                      aria-hidden="true"
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+
+            <div>
+              <button
+                type="button"
+                onClick={() => scrollToSection("#companies")}
+                className="mobile-final-cta inline-flex items-center gap-2.5 rounded-full bg-[var(--color-navy)] px-6 py-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-[var(--color-orange)] cursor-pointer"
+              >
+                <span>{siteContent.nav.ctaLabel}</span>
+                <span aria-hidden="true">↓</span>
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 gap-4 pt-2">
+              <div className="mobile-final-img relative aspect-[4/5] w-full overflow-hidden rounded-2xl border border-[var(--color-border)] bg-white">
+                <Image
+                  src={siteContent.journey.items[0].image}
+                  alt={siteContent.journey.items[0].alt}
+                  fill
+                  loading="lazy"
+                  sizes="45vw"
+                  className="object-cover"
+                />
+              </div>
+              <div className="mobile-final-img relative aspect-[4/5] w-full overflow-hidden rounded-2xl border border-[var(--color-border)] bg-white">
+                <Image
+                  src={item2024.image}
+                  alt={item2024.alt}
+                  fill
+                  loading="lazy"
+                  sizes="45vw"
+                  className="object-cover"
+                />
+              </div>
+            </div>
           </div>
         </div>
       </div>

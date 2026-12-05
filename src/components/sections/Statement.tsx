@@ -51,6 +51,29 @@ export function Statement() {
       );
     });
 
+    mm.add("(max-width: 1023px)", () => {
+      const words = headline.querySelectorAll<HTMLElement>(".split-word");
+      if (!words.length) return;
+
+      gsap.fromTo(
+        words,
+        { opacity: 0.22 },
+        {
+          opacity: 1,
+          duration: 0.5,
+          stagger: 0.04,
+          ease: "none",
+          scrollTrigger: {
+            trigger: headline,
+            start: "top 85%",
+            end: "bottom 55%",
+            scrub: 0.6,
+            invalidateOnRefresh: true,
+          },
+        }
+      );
+    });
+
     let cancelled = false;
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => {

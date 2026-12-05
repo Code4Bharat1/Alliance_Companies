@@ -321,7 +321,7 @@ export function BackgroundLayer() {
             .set({}, {}, 1.0);
         }
 
-        // Entering Companies Stack: #F3F2EA -> Company 1 #EEF4FD
+        // Entering Companies header: #F3F2EA -> #EEF4FD (hold #EEF4FD; floods cover the stage)
         gsap.fromTo(
           layer,
           { backgroundColor: stops.cream },
@@ -339,74 +339,14 @@ export function BackgroundLayer() {
           }
         );
 
-        // Pinned Companies Stack: Page 1 #EEF4FD -> Page 2 #FFF4E6 -> Page 3 #EAF6EE -> Page 4 #EEF4FD
-        const stage = document.getElementById("companies-stage");
-        if (stage) {
-          const companiesTl = gsap.timeline({
-            scrollTrigger: {
-              trigger: stage,
-              start: "top top",
-              end: () =>
-                `+=${window.innerHeight * 3 * BG_CONFIG.companiesPinMultiplier}`,
-              scrub: true,
-              invalidateOnRefresh: true,
-              refreshPriority: -1,
-            },
-          });
-
-          companiesTl
-            .fromTo(
-              layer,
-              { backgroundColor: stops.blue },
-              {
-                backgroundColor: stops.orange,
-                ease: "none",
-                immediateRender: false,
-                duration: 1,
-              },
-              0
-            )
-            .fromTo(
-              layer,
-              { backgroundColor: stops.orange },
-              {
-                backgroundColor: stops.green,
-                ease: "none",
-                immediateRender: false,
-                duration: 1,
-              },
-              1
-            )
-            .fromTo(
-              layer,
-              { backgroundColor: stops.green },
-              {
-                backgroundColor: stops.blue,
-                ease: "none",
-                immediateRender: false,
-                duration: 1,
-              },
-              2
-            );
-        }
-
-        // Footer transition: #EEF4FD -> #FFFFFF
-        gsap.fromTo(
-          layer,
-          { backgroundColor: stops.blue },
-          {
-            backgroundColor: stops.white,
-            ease: "none",
-            immediateRender: false,
-            scrollTrigger: {
-              trigger: "footer",
-              start: BG_CONFIG.footerZone.start,
-              end: BG_CONFIG.footerZone.end,
-              scrub: true,
-              refreshPriority: -1,
-            },
-          }
-        );
+        // Footer exit: switch cleanly to #FFFFFF right when exit starts (footer top bottom) so no light-blue flash shows
+        ScrollTrigger.create({
+          trigger: "footer",
+          start: "top bottom",
+          refreshPriority: -1,
+          onEnter: () => gsap.set(layer, { backgroundColor: stops.white }),
+          onLeaveBack: () => gsap.set(layer, { backgroundColor: stops.blue }),
+        });
       }
 
       return () => {
@@ -415,9 +355,54 @@ export function BackgroundLayer() {
       };
     });
 
-    // Below 1024px: instant section colour switch, no parallax or drift
+    // Below 1024px: single static contour layer (no parallax/drift) + scrubbed backgroundColor transitions
     mm.add("(max-width: 1023px)", () => {
-      bindInstantSectionSwitches();
+      if (!BG_CONFIG.enableTween) return;
+
+      const bindMobileScrub = (
+        trigger: string,
+        fromColor: string,
+        toColor: string,
+        start = "top 75%",
+        end = "top 25%"
+      ) => {
+        gsap.fromTo(
+          layer,
+          { backgroundColor: fromColor },
+          {
+            backgroundColor: toColor,
+            ease: "none",
+            immediateRender: false,
+            scrollTrigger: {
+              trigger,
+              start,
+              end,
+              scrub: true,
+              invalidateOnRefresh: true,
+              refreshPriority: -1,
+            },
+          }
+        );
+      };
+
+      bindMobileScrub("#journey", stops.white, stops.cream, "top 80%", "top 30%");
+      bindMobileScrub("#companies", stops.cream, stops.blue, "top 80%", "top 30%");
+      bindMobileScrub(
+        "#companies-stage > article:nth-child(2)",
+        stops.blue,
+        stops.orange
+      );
+      bindMobileScrub(
+        "#companies-stage > article:nth-child(3)",
+        stops.orange,
+        stops.green
+      );
+      bindMobileScrub(
+        "#companies-stage > article:nth-child(4)",
+        stops.green,
+        stops.blue
+      );
+      bindMobileScrub("footer", stops.blue, stops.white, "top 85%", "top 40%");
     });
 
     const refreshId = window.requestAnimationFrame(() => {
