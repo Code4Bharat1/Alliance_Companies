@@ -12,6 +12,15 @@
 
   /* Brand accents from Alliance logo */
   --color-orange: #f28c28;
+  --hero-marquee-green: #409c35;
+  /* Composited equivalents of #FBC27A (0%) -> #FBF7EE (28%..72%) -> #7FCB97 (100%) over #FFFFFF so contour lines remain visible */
+  --hero-bg-gradient: linear-gradient(
+    to bottom,
+    rgba(247, 138, 0, 0.52) 0%,
+    rgba(205, 155, 42, 0.08) 28%,
+    rgba(205, 155, 42, 0.08) 72%,
+    rgba(9, 155, 55, 0.52) 100%
+  );
   --color-blue: #1e6fd9;
   --color-green: #3ba55d;
 
@@ -27,6 +36,22 @@
   --color-blue-tint: var(--bg-stop-blue);
   --color-green-tint: var(--bg-stop-green);
   --color-navy-tint: var(--bg-stop-blue);
+
+  /* Brand palette CSS variables for "Our Journey" eras */
+  --journey-cream: #f2eee6;
+  --journey-navy: #0b1d3a;
+  --journey-navy-accent: #5fb4f0;
+  --journey-orange: #b05604;
+  --journey-orange-accent: #ffe3b3;
+  --journey-orange-accent-text: #fff5e4;
+  --journey-green: #157a33;
+  --journey-green-accent: #bff0c9;
+  --journey-green-accent-text: #d8f8df;
+  --journey-blue: #1565a8;
+  --journey-blue-accent: #cfe6fa;
+  --journey-cream-accent-orange: #b05604;
+  --journey-cream-accent-orange-text: #9a4a03;
+  --journey-brand-orange: #f28c1a;
 
   /* Semantic tokens */
   --background: var(--color-bg);

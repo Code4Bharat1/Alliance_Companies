@@ -47,10 +47,10 @@ export function Navbar() {
 
   return (
     <header className="fixed top-0 left-0 right-0 z-[60] h-14 md:h-16 py-0 pointer-events-none">
-        {/* Navbar white/blur background & thin border (sits below logo and controls) */}
+        {/* Navbar frosted glassmorphism backdrop & specular border (sits below logo and controls) */}
         <div
           id="navbar-backdrop"
-          className={`absolute inset-0 z-0 bg-[var(--color-bg)]/92 backdrop-blur-md border-b border-[var(--color-border)] ${
+          className={`absolute inset-0 z-0 bg-white/65 backdrop-blur-xl backdrop-saturate-150 border-b border-white/50 shadow-[0_8px_30px_rgba(11,29,58,0.06),inset_0_1px_0_rgba(255,255,255,0.75)] supports-[backdrop-filter]:bg-white/62 ${
             isPinnedHeroMode ? "opacity-0" : "opacity-100"
           }`}
           aria-hidden="true"

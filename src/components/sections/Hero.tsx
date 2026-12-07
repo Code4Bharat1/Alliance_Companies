@@ -8,11 +8,11 @@ import { Marquee } from "@/components/ui/Marquee";
 
 export function Hero() {
   const sectionRef = useRef<HTMLElement | null>(null);
+  const heroBgRef = useRef<HTMLDivElement | null>(null);
   const marqueeRow1Ref = useRef<HTMLDivElement | null>(null);
   const marqueeRow2Ref = useRef<HTMLDivElement | null>(null);
   const logoSlotRef = useRef<HTMLDivElement | null>(null);
   const mobileHeadingRef = useRef<HTMLDivElement | null>(null);
-  const scrollHintRef = useRef<HTMLDivElement | null>(null);
   const hasRevealedLogoRef = useRef(false);
   const [reducedMotion, setReducedMotion] = useState(false);
 
@@ -28,11 +28,11 @@ export function Hero() {
     if (reducedMotion) return;
 
     const section = sectionRef.current;
+    const heroBg = heroBgRef.current;
     const marqueeRow1 = marqueeRow1Ref.current;
     const marqueeRow2 = marqueeRow2Ref.current;
     const logoSlot = logoSlotRef.current;
     const mobileHeading = mobileHeadingRef.current;
-    const scrollHint = scrollHintRef.current;
     const brandLogo = document.getElementById("brand-logo");
     const logoDock = document.getElementById("logo-dock");
     const navbarBackdrop = document.getElementById("navbar-backdrop");
@@ -160,16 +160,15 @@ export function Hero() {
             0
           );
 
-          // "Scroll to explore" hint fades out + moves up within the first 15%
-          if (scrollHint) {
+          // Fade hero gradient out completely before Statement enters at 25%–90%
+          if (heroBg) {
             tl.fromTo(
-              scrollHint,
-              { opacity: 1, y: 0 },
+              heroBg,
+              { opacity: 1 },
               {
                 opacity: 0,
-                y: -14,
                 ease: "none",
-                duration: 0.15,
+                duration: 0.25,
               },
               0
             );
@@ -290,23 +289,6 @@ export function Hero() {
           }
         );
       }
-
-      if (scrollHint) {
-        gsap.set(scrollHint, { opacity: 1, y: 0 });
-        ScrollTrigger.create({
-          trigger: section,
-          start: "top -16px",
-          once: true,
-          onEnter: () => {
-            gsap.to(scrollHint, {
-              opacity: 0,
-              y: -12,
-              duration: 0.5,
-              ease: "power3.out",
-            });
-          },
-        });
-      }
     });
 
     return () => mm.revert();
@@ -317,8 +299,25 @@ export function Hero() {
       id="hero"
       ref={sectionRef}
       aria-label={siteContent.hero.ariaLabel}
-      className="relative z-10 flex h-[100svh] w-full flex-col items-center justify-center gap-[clamp(1.5rem,5vh,3.5rem)] overflow-hidden bg-transparent pb-12"
+      className="relative z-10 flex h-[100svh] w-full flex-col items-center justify-center gap-[clamp(1.5rem,5vh,3.5rem)] overflow-hidden bg-transparent pb-12 -mb-px"
     >
+      {/* Hero-only symmetric gradient backdrop (fades out before Statement rises over Hero) */}
+      <div
+        ref={heroBgRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 -z-10"
+        style={{ background: "var(--hero-bg-gradient)" }}
+      />
+      {/* Soft bottom fade to #FFFFFF matching Statement's BackgroundLayer backdrop */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 bottom-0 -z-[5]"
+        style={{
+          height: "clamp(140px, 22vh, 240px)",
+          background:
+            "linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,0.35) 40%, rgba(255,255,255,0.8) 75%, var(--bg-stop-white, #FFFFFF) 100%)",
+        }}
+      />
       {/* 1. Marquee row 1 (italic serif, orange tint) */}
       <div ref={marqueeRow1Ref} className="relative z-0 w-full">
         <Marquee
@@ -361,18 +360,6 @@ export function Hero() {
           items={siteContent.hero.marqueeRow2}
           direction="right"
           variant="sans-navy"
-        />
-      </div>
-
-      {/* 4. "Scroll to explore" hint at the bottom */}
-      <div
-        ref={scrollHintRef}
-        className="pointer-events-none absolute bottom-5 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-2 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-navy-subtle)]"
-      >
-        <span>{siteContent.hero.scrollHint}</span>
-        <span
-          className="block h-5 w-px bg-[var(--color-navy)]/30"
-          aria-hidden="true"
         />
       </div>
     </section>
