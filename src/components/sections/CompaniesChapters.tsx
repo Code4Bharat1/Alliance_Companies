@@ -5,6 +5,10 @@ import Image from "next/image";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
 import { getLocomotiveScroll } from "@/lib/scroll";
 import {
+  MilestoneHeading,
+  MilestoneSubtitle,
+} from "@/components/ui/MilestoneHeading";
+import {
   siteContent,
   type CompanyItem,
   type EraChapterSpec,
@@ -2818,10 +2822,10 @@ export function CompaniesChapters() {
               id="companies-heading"
               className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[var(--color-navy)] leading-[1.05]"
             >
-              {siteContent.companiesSection.title}
+              <MilestoneHeading />
             </h2>
             <p className="text-base sm:text-lg text-[var(--color-navy-muted)] leading-relaxed">
-              {siteContent.companiesSection.subtitle}
+              <MilestoneSubtitle />
             </p>
           </div>
         </div>
@@ -3098,12 +3102,12 @@ export function CompaniesChapters() {
                   id="companies-heading"
                   className="entry-header-line text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[var(--color-navy)] leading-[1.05]"
                 >
-                  {siteContent.companiesSection.title}
+                  <MilestoneHeading />
                 </h2>
               </div>
               <div className="overflow-hidden">
                 <p className="entry-header-line mx-auto max-w-2xl text-base sm:text-lg text-[var(--color-navy-muted)] leading-relaxed">
-                  {siteContent.companiesSection.subtitle}
+                  <MilestoneSubtitle />
                 </p>
               </div>
             </div>
