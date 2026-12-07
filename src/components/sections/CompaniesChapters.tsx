@@ -45,28 +45,27 @@ const CONFIG = {
   timing: {
     introHoldVh: 20, // Existing centered dwell after pin engages
     moveLeftScrollVh: 60, // Existing move-left segment
-    yearStepVh: 14, // Digit roll step per year (15 * 14vh = 210vh)
-    chapterTransitionVh: 24, // Circle flood / wave wipe boundary (5 * 24vh = 120vh)
-    breakVh: 40, // Full-bleed photo break (Ch 3 -> Ch 4)
-    finaleVh: 50, // Final 2026 ecosystem scene hold
+    yearStepVh: 18, // Base scroll window per milestone (14 * 18vh = 252vh)
+    chapterTransitionVh: 16, // Extra dwell across era wipes (4 * 16vh = 64vh)
+    breakVh: 38, // Full-bleed photo break (Ch 3 -> Ch 4)
+    finaleVh: 46, // Final 2026 ecosystem scene hold
     exitReleaseVh: 20, // Footer entry release
     moveEase: "power2.inOut",
-    fallInDurationSec: 0.7,
-    fallInStaggerSec: 0.08,
+    fallInDurationSec: 0.36,
+    fallInStaggerSec: 0.045,
     fallInTiltDeg: -8,
     fallInEase: "back.out(1.4)",
-    fallOutDurationSec: 0.4,
+    fallOutDurationSec: 0.19,
     fallOutTiltDeg: 6,
     fallOutEase: "power2.in",
-    wipeDurationSec: 0.9,
-    wipeReverseSec: 0.6,
-    itemSwapSec: 0.6,
-    statCountSec: 1.2,
+    wipeDurationSec: 0.85,
+    wipeReverseSec: 0.55,
+    itemSwapSec: 0.38,
+    statCountSec: 1.1,
   },
   snap: {
-    snapTo: "labelsDirectional" as const,
-    duration: { min: 0.25, max: 0.6 },
-    delay: 0.08,
+    duration: { min: 0.3, max: 0.45 },
+    delay: 0.04,
     inertia: false,
   },
   opening: {
@@ -354,12 +353,10 @@ function EraWaveTopSvg({ fill }: { fill: string }) {
 }
 
 interface YearSegmentSpec {
-  type: "year" | "chapterBoundary" | "break";
+  type: "year" | "break";
   year: number;
-  offsetIdx: number; // continuous digit roll target (0..15)
   chapterIdx: number;
-  itemIdx: number; // active timeline item index (-1 -> inherits prev)
-  hasItem: boolean;
+  itemIdx: number;
   startVh: number;
   endVh: number;
   labelName: string;
@@ -373,18 +370,6 @@ function buildEraTimelinePlan() {
   );
 
   const firstYearNum = parseFourDigitYear(items[0]?.year) ?? 2011;
-  const lastYearNum =
-    parseFourDigitYear(items[items.length - 1]?.year) ?? 2026;
-
-  // Map every integer year -> item & itemIndex, plus owning chapterIdx
-  const itemByYear = new Map<
-    number,
-    { item: TimelineItem; itemIndex: number }
-  >();
-  items.forEach((item, idx) => {
-    const yr = parseFourDigitYear(item.year);
-    if (yr !== null) itemByYear.set(yr, { item, itemIndex: idx });
-  });
 
   const chapterStartYears = chapters.map((c) => c.years[0]);
   const getChapterForYear = (yr: number): number => {
@@ -395,93 +380,53 @@ function buildEraTimelinePlan() {
     return resolved;
   };
 
-  // Map chapter boundaries & year steps into a sequential ~500vh plan
+  // One canonical segment per real milestone (zero ghost years), <= 5 screens total
   let cursorVh = CONFIG.timing.introHoldVh + CONFIG.timing.moveLeftScrollVh;
   const segments: YearSegmentSpec[] = [];
-
-  let activeItemIdx = 0;
   let prevChapterIdx = 0;
 
-  for (let yr = firstYearNum; yr <= lastYearNum; yr++) {
-    const offsetIdx = yr - firstYearNum;
+  for (let itemIdx = 0; itemIdx < items.length; itemIdx++) {
+    const yr = parseFourDigitYear(items[itemIdx]?.year) ?? firstYearNum;
     const chIdx = getChapterForYear(yr);
-    const entry = itemByYear.get(yr);
-    const hasItem = entry !== undefined;
-    if (entry) {
-      activeItemIdx = entry.itemIndex;
-    }
 
-    if (yr === firstYearNum) {
-      // 2011 starts right after moveLeft (cursorVh = 80vh)
-      segments.push({
-        type: "year",
-        year: yr,
-        offsetIdx: 0,
-        chapterIdx: chIdx,
-        itemIdx: activeItemIdx,
-        hasItem: true,
-        startVh: cursorVh,
-        endVh: cursorVh,
-        labelName: `year-${yr}`,
-      });
-      prevChapterIdx = chIdx;
-      continue;
-    }
-
-    // Chapter change boundary before this year
-    if (chIdx !== prevChapterIdx) {
+    if (itemIdx > 0 && chIdx !== prevChapterIdx) {
       const prevChapter = chapters[prevChapterIdx];
       if (prevChapter?.break) {
-        // Chapter 3 -> Chapter 4: 40vh Full-Bleed Break
+        const prevYr =
+          parseFourDigitYear(items[itemIdx - 1]?.year) ?? firstYearNum;
         const bStart = cursorVh;
         const bEnd = cursorVh + CONFIG.timing.breakVh;
         segments.push({
           type: "break",
-          year: yr - 1,
-          offsetIdx: offsetIdx - 1,
+          year: prevYr,
           chapterIdx: prevChapterIdx,
-          itemIdx: activeItemIdx,
-          hasItem: false,
+          itemIdx: itemIdx - 1,
           startVh: bStart,
           endVh: bEnd,
           labelName: `break-${prevChapter.id}`,
         });
         cursorVh = bEnd;
-      } else {
-        // Normal Chapter Boundary (24vh transition)
-        const tStart = cursorVh;
-        const tEnd = cursorVh + CONFIG.timing.chapterTransitionVh;
-        segments.push({
-          type: "chapterBoundary",
-          year: yr,
-          offsetIdx: offsetIdx - 1,
-          chapterIdx: chIdx,
-          itemIdx: activeItemIdx,
-          hasItem: false,
-          startVh: tStart,
-          endVh: tEnd,
-          labelName: `chapter-${chapters[chIdx].no}`,
-        });
-        cursorVh = tEnd;
       }
-      prevChapterIdx = chIdx;
     }
 
-    // 14vh Year roll step
+    const extraTransitionVh =
+      itemIdx > 0 && chIdx !== prevChapterIdx && !chapters[prevChapterIdx]?.break
+        ? CONFIG.timing.chapterTransitionVh
+        : 0;
+    const stepVh = CONFIG.timing.yearStepVh + extraTransitionVh;
     const yStart = cursorVh;
-    const yEnd = cursorVh + CONFIG.timing.yearStepVh;
+    const yEnd = cursorVh + stepVh;
     segments.push({
       type: "year",
       year: yr,
-      offsetIdx,
       chapterIdx: chIdx,
-      itemIdx: activeItemIdx,
-      hasItem,
+      itemIdx,
       startVh: yStart,
       endVh: yEnd,
-      labelName: `year-${yr}`,
+      labelName: `year-${yr}-${itemIdx}`,
     });
     cursorVh = yEnd;
+    prevChapterIdx = chIdx;
   }
 
   const totalVh = cursorVh + CONFIG.timing.finaleVh;
@@ -491,7 +436,6 @@ function buildEraTimelinePlan() {
     items,
     companiesMap,
     firstYearNum,
-    lastYearNum,
     firstYearStr: String(firstYearNum),
     openingLabel: siteContent.timeline.openingLabel,
     segments,
@@ -687,98 +631,11 @@ export function CompaniesChapters() {
 
       const itemLinesMap = new Map<number, HTMLElement[]>();
       let currentYearStr = firstYearStr;
+      let activeMilestoneTl: gsap.core.Timeline | null = null;
 
       const setColWrapsOverflow = (overflowValue: "hidden" | "visible") => {
         colWraps.forEach((wrap) => {
           if (wrap) wrap.style.overflow = overflowValue;
-        });
-      };
-
-      const transitionFallingYear = (targetYear: number) => {
-        const nextStr = String(targetYear).padStart(4, "0");
-        if (nextStr === currentYearStr) return;
-
-        const changedCols: number[] = [];
-        for (let c = 0; c < 4; c++) {
-          if (nextStr[c] !== currentYearStr[c]) {
-            changedCols.push(c);
-          }
-        }
-        const prevStr = currentYearStr;
-        currentYearStr = nextStr;
-
-        setColWrapsOverflow("visible");
-
-        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-          changedCols.forEach((c) => {
-            const outEl = outDigits[c];
-            const inEl = inDigits[c];
-            if (outEl) {
-              gsap.killTweensOf(outEl);
-              outEl.textContent = "";
-              gsap.set(outEl, { opacity: 0, y: 0, rotation: 0 });
-            }
-            if (inEl) {
-              gsap.killTweensOf(inEl);
-              inEl.textContent = nextStr[c];
-              inEl.dataset.digit = nextStr[c];
-              gsap.set(inEl, { opacity: 1, y: 0, rotation: 0 });
-            }
-          });
-          return;
-        }
-
-        const dropDist = Math.max(48, Math.round(cellHeightPx * 0.68));
-
-        changedCols.forEach((c, staggerIdx) => {
-          const outEl = outDigits[c];
-          const inEl = inDigits[c];
-          const delaySec = staggerIdx * CONFIG.timing.fallInStaggerSec;
-
-          if (outEl) {
-            gsap.killTweensOf(outEl);
-            outEl.textContent = prevStr[c];
-            gsap.fromTo(
-              outEl,
-              { y: 0, rotation: 0, opacity: 1 },
-              {
-                y: dropDist,
-                rotation: CONFIG.timing.fallOutTiltDeg,
-                opacity: 0,
-                duration: CONFIG.timing.fallOutDurationSec,
-                delay: delaySec,
-                ease: CONFIG.timing.fallOutEase,
-                force3D: true,
-                onComplete: () => {
-                  outEl.textContent = "";
-                  gsap.set(outEl, { y: 0, rotation: 0, opacity: 0 });
-                },
-              }
-            );
-          }
-
-          if (inEl) {
-            gsap.killTweensOf(inEl);
-            inEl.textContent = nextStr[c];
-            inEl.dataset.digit = nextStr[c];
-            gsap.fromTo(
-              inEl,
-              {
-                y: -dropDist,
-                rotation: CONFIG.timing.fallInTiltDeg,
-                opacity: 0,
-              },
-              {
-                y: 0,
-                rotation: 0,
-                opacity: 1,
-                duration: CONFIG.timing.fallInDurationSec,
-                delay: delaySec,
-                ease: CONFIG.timing.fallInEase,
-                force3D: true,
-              }
-            );
-          }
         });
       };
 
@@ -1273,12 +1130,195 @@ export function CompaniesChapters() {
         }
       };
 
-      const swapYearItemTimeBased = (newItemIdx: number, reverse = false) => {
-        if (currItemIdx === newItemIdx) return;
-        const oldIdx = currItemIdx;
-        currItemIdx = newItemIdx;
-        setActiveRailItemIdx(Math.max(0, newItemIdx));
+      // Unified single-source-of-truth milestone switcher (drives year digits + content + era wash + rail together)
+      const activateMilestone = (targetIdx: number, reverse = false) => {
+        if (targetIdx === currItemIdx) return;
 
+        if (activeMilestoneTl) {
+          activeMilestoneTl.kill();
+          activeMilestoneTl = null;
+        }
+
+        const oldIdx = currItemIdx;
+        currItemIdx = targetIdx;
+
+        const targetYear =
+          targetIdx >= 0
+            ? (parseFourDigitYear(items[targetIdx]?.year) ?? firstYearNum)
+            : firstYearNum;
+        const nextStr = String(targetYear).padStart(4, "0");
+        const prevStr = currentYearStr;
+        currentYearStr = nextStr;
+
+        const targetEra = targetIdx >= 0 ? getChapterForYear(targetYear) : 0;
+
+        setActiveRailItemIdx(Math.max(0, targetIdx));
+        setAnnouncedYear(nextStr);
+
+        // Clean up ALL running digit tweens first so old & new digits never overlap
+        const changedCols: number[] = [];
+        for (let c = 0; c < 4; c++) {
+          const outEl = outDigits[c];
+          const inEl = inDigits[c];
+          if (outEl) {
+            gsap.killTweensOf(outEl);
+            outEl.textContent = "";
+            gsap.set(outEl, { opacity: 0, y: 0, rotation: 0 });
+          }
+          if (inEl) {
+            gsap.killTweensOf(inEl);
+          }
+          if (nextStr[c] !== prevStr[c]) {
+            changedCols.push(c);
+          } else if (inEl) {
+            inEl.textContent = nextStr[c];
+            inEl.dataset.digit = nextStr[c];
+            gsap.set(inEl, { opacity: 1, y: 0, rotation: 0 });
+          }
+        }
+
+        // Sync era background, chapter header, and footprint trail directly from this same milestone
+        transitionEraWash(targetEra);
+        swapHeaderTimeBased(targetIdx >= 0 ? targetEra : -1, reverse);
+        if (footprintEl) {
+          const showFootprint = targetIdx >= 0 && targetEra >= 1;
+          gsap.to(footprintEl, {
+            autoAlpha: showFootprint ? 1 : 0,
+            duration: 0.3,
+            overwrite: "auto",
+          });
+        }
+        if (targetYear !== lastFootprintYear) {
+          lastFootprintYear = targetYear;
+          setActiveFootprintYear(targetYear);
+          const fpStates = siteContent.footprint;
+          const reachedCount = fpStates.filter(
+            (st) => st.year <= targetYear
+          ).length;
+          const frac =
+            fpStates.length > 1
+              ? Math.max(0, (reachedCount - 1) / (fpStates.length - 1))
+              : 0;
+          if (footprintFillRef.current) {
+            gsap.to(footprintFillRef.current, {
+              scaleX: frac,
+              duration: 0.35,
+              ease: "power2.out",
+              overwrite: "auto",
+            });
+          }
+          fpStates.forEach((st, idx) => {
+            if (
+              targetYear >= st.year &&
+              !pulsedStatesRef.current.has(idx) &&
+              footprintEl
+            ) {
+              pulsedStatesRef.current.add(idx);
+              const dot = footprintEl.querySelector<HTMLElement>(
+                `[data-fp-dot="${idx}"]`
+              );
+              if (dot) {
+                gsap.fromTo(
+                  dot,
+                  { scale: 1 },
+                  {
+                    scale: 1.45,
+                    duration: 0.25,
+                    yoyo: true,
+                    repeat: 1,
+                    ease: "power2.out",
+                  }
+                );
+              }
+            }
+          });
+        }
+
+        // Force-hide any stray cards from rapid jumps so only oldIdx -> targetIdx animate
+        items.forEach((_, idx) => {
+          if (idx !== oldIdx && idx !== targetIdx) {
+            const strayCard = rightItems.querySelector<HTMLElement>(
+              `[data-era-year-item="${idx}"]`
+            );
+            if (strayCard) {
+              gsap.killTweensOf(strayCard);
+              gsap.set(strayCard, { autoAlpha: 0 });
+            }
+          }
+        });
+
+        const sharedTl = gsap.timeline();
+        activeMilestoneTl = sharedTl;
+        const reduceMotionNow = window.matchMedia(
+          "(prefers-reduced-motion: reduce)"
+        ).matches;
+
+        // 1. Falling digits animation (part of the same shared timeline as content)
+        if (changedCols.length) {
+          if (reduceMotionNow) {
+            changedCols.forEach((c) => {
+              const inEl = inDigits[c];
+              if (inEl) {
+                inEl.textContent = nextStr[c];
+                inEl.dataset.digit = nextStr[c];
+                gsap.set(inEl, { opacity: 1, y: 0, rotation: 0 });
+              }
+            });
+          } else {
+            setColWrapsOverflow("visible");
+            const dropDist = Math.max(44, Math.round(cellHeightPx * 0.62));
+            changedCols.forEach((c, staggerIdx) => {
+              const outEl = outDigits[c];
+              const inEl = inDigits[c];
+              const staggerDelay = staggerIdx * CONFIG.timing.fallInStaggerSec;
+
+              if (outEl) {
+                outEl.textContent = prevStr[c];
+                sharedTl.fromTo(
+                  outEl,
+                  { y: 0, rotation: 0, opacity: 1 },
+                  {
+                    y: dropDist,
+                    rotation: CONFIG.timing.fallOutTiltDeg,
+                    opacity: 0,
+                    duration: CONFIG.timing.fallOutDurationSec,
+                    ease: CONFIG.timing.fallOutEase,
+                    force3D: true,
+                    onComplete: () => {
+                      outEl.textContent = "";
+                      gsap.set(outEl, { y: 0, rotation: 0, opacity: 0 });
+                    },
+                  },
+                  staggerDelay
+                );
+              }
+
+              if (inEl) {
+                inEl.textContent = nextStr[c];
+                inEl.dataset.digit = nextStr[c];
+                sharedTl.fromTo(
+                  inEl,
+                  {
+                    y: -dropDist,
+                    rotation: CONFIG.timing.fallInTiltDeg,
+                    opacity: 0,
+                  },
+                  {
+                    y: 0,
+                    rotation: 0,
+                    opacity: 1,
+                    duration: CONFIG.timing.fallInDurationSec,
+                    ease: CONFIG.timing.fallInEase,
+                    force3D: true,
+                  },
+                  staggerDelay + 0.05
+                );
+              }
+            });
+          }
+        }
+
+        // 2. Outgoing card exit in the SAME shared timeline
         if (oldIdx >= 0) {
           const oldCard = rightItems.querySelector<HTMLElement>(
             `[data-era-year-item="${oldIdx}"]`
@@ -1297,56 +1337,77 @@ export function CompaniesChapters() {
               ".era-stamp",
               oldCard
             );
-            if (oldLines.length) {
-              gsap.to(oldLines, {
-                yPercent: reverse ? 115 : -115,
-                duration: 0.32,
-                stagger: 0.03,
-                ease: "power2.in",
-                overwrite: "auto",
-              });
+            gsap.killTweensOf([
+              oldCard,
+              ...oldLines,
+              ...oldExtras,
+              ...oldTiles,
+              ...oldStamps,
+            ]);
+
+            if (reduceMotionNow) {
+              sharedTl.set(oldCard, { autoAlpha: 0 }, 0);
+            } else {
+              if (oldLines.length) {
+                sharedTl.to(
+                  oldLines,
+                  {
+                    yPercent: reverse ? 115 : -115,
+                    duration: 0.2,
+                    stagger: 0.02,
+                    ease: "power2.in",
+                  },
+                  0
+                );
+              }
+              if (oldExtras.length) {
+                sharedTl.to(
+                  oldExtras,
+                  {
+                    y: reverse ? 12 : -12,
+                    autoAlpha: 0,
+                    duration: 0.18,
+                    ease: "power2.in",
+                  },
+                  0
+                );
+              }
+              if (oldTiles.length) {
+                sharedTl.to(
+                  oldTiles,
+                  {
+                    y: 14,
+                    autoAlpha: 0,
+                    duration: 0.18,
+                    ease: "power2.in",
+                  },
+                  0
+                );
+              }
+              if (oldStamps.length) {
+                sharedTl.to(
+                  oldStamps,
+                  {
+                    clipPath: "inset(0% 0% 100% 0%)",
+                    autoAlpha: 0,
+                    duration: 0.18,
+                    ease: "power2.in",
+                  },
+                  0
+                );
+              }
+              sharedTl.to(oldCard, { autoAlpha: 0, duration: 0.2 }, 0);
             }
-            if (oldExtras.length) {
-              gsap.to(oldExtras, {
-                y: reverse ? 14 : -14,
-                autoAlpha: 0,
-                duration: 0.25,
-                ease: "power2.in",
-                overwrite: "auto",
-              });
-            }
-            if (oldTiles.length) {
-              gsap.to(oldTiles, {
-                y: 18,
-                autoAlpha: 0,
-                duration: 0.25,
-                ease: "power2.in",
-                overwrite: "auto",
-              });
-            }
-            if (oldStamps.length) {
-              gsap.to(oldStamps, {
-                clipPath: "inset(0% 0% 100% 0%)",
-                autoAlpha: 0,
-                duration: 0.28,
-                ease: "power2.in",
-                overwrite: "auto",
-              });
-            }
-            gsap.to(oldCard, {
-              autoAlpha: 0,
-              duration: 0.3,
-              overwrite: "auto",
-            });
           }
         }
 
-        if (newItemIdx >= 0) {
+        // 3. Incoming card enter in the SAME shared timeline
+        if (targetIdx >= 0) {
           const newCard = rightItems.querySelector<HTMLElement>(
-            `[data-era-year-item="${newItemIdx}"]`
+            `[data-era-year-item="${targetIdx}"]`
           );
           if (newCard) {
-            const newLines = itemLinesMap.get(newItemIdx) ?? [];
+            const newLines = itemLinesMap.get(targetIdx) ?? [];
             const newExtras = gsap.utils.toArray<HTMLElement>(
               ".eitem-extra",
               newCard
@@ -1359,71 +1420,87 @@ export function CompaniesChapters() {
               ".era-stamp",
               newCard
             );
+            gsap.killTweensOf([
+              newCard,
+              ...newLines,
+              ...newExtras,
+              ...newTiles,
+              ...newStamps,
+            ]);
 
-            gsap.set(newCard, { autoAlpha: 1 });
-            if (newLines.length) {
-              gsap.fromTo(
-                newLines,
-                { yPercent: reverse ? -115 : 115 },
-                {
-                  yPercent: 0,
-                  duration: CONFIG.timing.itemSwapSec,
-                  stagger: 0.04,
-                  delay: 0.12,
-                  ease: "power3.out",
-                  overwrite: "auto",
-                }
-              );
-            }
-            if (newExtras.length) {
-              gsap.fromTo(
-                newExtras,
-                { y: reverse ? -14 : 14, autoAlpha: 0 },
-                {
-                  y: 0,
-                  autoAlpha: 1,
-                  duration: CONFIG.timing.itemSwapSec * 0.85,
-                  stagger: 0.05,
-                  delay: 0.18,
-                  ease: "power3.out",
-                  overwrite: "auto",
-                }
-              );
-            }
-            if (newTiles.length) {
-              gsap.fromTo(
-                newTiles,
-                { y: 24, autoAlpha: 0 },
-                {
-                  y: 0,
-                  autoAlpha: 1,
-                  duration: 0.55,
-                  stagger: 0.06,
-                  delay: 0.2,
-                  ease: "power3.out",
-                  overwrite: "auto",
-                }
-              );
-            }
-            if (newStamps.length) {
-              gsap.fromTo(
-                newStamps,
-                { clipPath: "inset(100% 0% 0% 0%)", autoAlpha: 0 },
-                {
-                  clipPath: "inset(0% 0% 0% 0%)",
-                  autoAlpha: 1,
-                  duration: 0.65,
-                  stagger: 0.09,
-                  delay: 0.16,
-                  ease: "power3.out",
-                  overwrite: "auto",
-                }
-              );
+            sharedTl.set(newCard, { autoAlpha: 1 }, 0);
+            if (reduceMotionNow) {
+              if (newLines.length) sharedTl.set(newLines, { yPercent: 0 }, 0);
+              if (newExtras.length)
+                sharedTl.set(newExtras, { y: 0, autoAlpha: 1 }, 0);
+              if (newTiles.length)
+                sharedTl.set(newTiles, { y: 0, autoAlpha: 1 }, 0);
+              if (newStamps.length)
+                sharedTl.set(
+                  newStamps,
+                  { clipPath: "inset(0% 0% 0% 0%)", autoAlpha: 1 },
+                  0
+                );
+            } else {
+              if (newLines.length) {
+                sharedTl.fromTo(
+                  newLines,
+                  { yPercent: reverse ? -115 : 115 },
+                  {
+                    yPercent: 0,
+                    duration: CONFIG.timing.itemSwapSec,
+                    stagger: 0.03,
+                    ease: "power3.out",
+                  },
+                  0.06
+                );
+              }
+              if (newExtras.length) {
+                sharedTl.fromTo(
+                  newExtras,
+                  { y: reverse ? -12 : 12, autoAlpha: 0 },
+                  {
+                    y: 0,
+                    autoAlpha: 1,
+                    duration: CONFIG.timing.itemSwapSec * 0.9,
+                    stagger: 0.035,
+                    ease: "power3.out",
+                  },
+                  0.09
+                );
+              }
+              if (newTiles.length) {
+                sharedTl.fromTo(
+                  newTiles,
+                  { y: 18, autoAlpha: 0 },
+                  {
+                    y: 0,
+                    autoAlpha: 1,
+                    duration: 0.36,
+                    stagger: 0.04,
+                    ease: "power3.out",
+                  },
+                  0.1
+                );
+              }
+              if (newStamps.length) {
+                sharedTl.fromTo(
+                  newStamps,
+                  { clipPath: "inset(100% 0% 0% 0%)", autoAlpha: 0 },
+                  {
+                    clipPath: "inset(0% 0% 0% 0%)",
+                    autoAlpha: 1,
+                    duration: 0.42,
+                    stagger: 0.06,
+                    ease: "power3.out",
+                  },
+                  0.08
+                );
+              }
             }
 
-            // Count-up numeric stats once per year
-            if (!countedItemsRef.current.has(newItemIdx)) {
-              countedItemsRef.current.add(newItemIdx);
+            if (!countedItemsRef.current.has(targetIdx)) {
+              countedItemsRef.current.add(targetIdx);
               const statNums = gsap.utils.toArray<HTMLElement>(
                 "[data-stat-count]",
                 newCard
@@ -1437,7 +1514,7 @@ export function CompaniesChapters() {
                   v: parsed.target,
                   duration: CONFIG.timing.statCountSec,
                   ease: "power2.out",
-                  delay: 0.18,
+                  delay: 0.1,
                   onUpdate: () => {
                     statEl.textContent = formatStatCount(
                       proxy.v,
@@ -1450,6 +1527,8 @@ export function CompaniesChapters() {
             }
           }
         }
+
+        assertVisibleOdometerYear(targetYear);
       };
 
       const transitionEraWash = (targetIdx: number) => {
@@ -1692,85 +1771,79 @@ export function CompaniesChapters() {
         );
       }
 
-      // Add every year & chapter boundary label + continuous odometer rolls + rail progress + stamp drift
+      // Build per-milestone snap targets, rail progress & stamp drift on single scrubbed timeline
       const newLabelProgressMap = new Map<number, number>();
+      const snapPoints: number[] = [0];
       const maxRailTicks = Math.max(1, items.length - 1);
 
       segments.forEach((seg, segIdx) => {
         const startP = seg.startVh / totalVh;
         const endP = seg.endVh / totalVh;
         const durP = Math.max(0.001, endP - startP);
+        const settleP = startP + durP * 0.45;
 
         if (seg.type === "year") {
-          if (seg.year === firstYearNum) {
-            tl.addLabel(seg.labelName, startP);
-            newLabelProgressMap.set(0, startP);
-            return;
+          if (seg.itemIdx > 0 && CONFIG.ENABLE_RAIL && railFillRef.current) {
+            tl.to(
+              railFillRef.current,
+              {
+                scaleX: seg.itemIdx / maxRailTicks,
+                duration: durP * 0.72,
+                ease: "power2.out",
+                immediateRender: false,
+                force3D: true,
+              },
+              startP
+            );
           }
 
-          if (seg.hasItem) {
-            if (CONFIG.ENABLE_RAIL && railFillRef.current) {
+          // Stamp continuous scrubbed vertical drift across this milestone's window
+          const itemCard = rightItems.querySelector<HTMLElement>(
+            `[data-era-year-item="${seg.itemIdx}"]`
+          );
+          if (itemCard) {
+            const stampEls = gsap.utils.toArray<HTMLElement>(
+              ".era-stamp",
+              itemCard
+            );
+            const nextSeg = segments[segIdx + 1];
+            const driftSpanEnd = nextSeg ? nextSeg.endVh / totalVh : 1.0;
+            stampEls.forEach((stEl, stIdx) => {
+              const endDrift =
+                stIdx === 0
+                  ? CONFIG.chapterItem.stampDriftA * 0.5
+                  : CONFIG.chapterItem.stampDriftB * 0.5;
               tl.to(
-                railFillRef.current,
+                stEl,
                 {
-                  scaleX: seg.itemIdx / maxRailTicks,
-                  duration: durP * 0.72,
-                  ease: "power2.out",
+                  y: endDrift,
+                  duration: Math.max(0.02, driftSpanEnd - startP),
+                  ease: "none",
                   immediateRender: false,
                   force3D: true,
                 },
                 startP
               );
-            }
-
-            // Stamp continuous scrubbed vertical drift across this year's active window
-            const itemCard = rightItems.querySelector<HTMLElement>(
-              `[data-era-year-item="${seg.itemIdx}"]`
-            );
-            if (itemCard) {
-              const stampEls = gsap.utils.toArray<HTMLElement>(
-                ".era-stamp",
-                itemCard
-              );
-              const nextSeg = segments[segIdx + 1];
-              const driftSpanEnd = nextSeg ? nextSeg.endVh / totalVh : 1.0;
-              stampEls.forEach((stEl, stIdx) => {
-                const endDrift =
-                  stIdx === 0
-                    ? CONFIG.chapterItem.stampDriftA * 0.5
-                    : CONFIG.chapterItem.stampDriftB * 0.5;
-                tl.to(
-                  stEl,
-                  {
-                    y: endDrift,
-                    duration: Math.max(0.02, driftSpanEnd - startP),
-                    ease: "none",
-                    immediateRender: false,
-                    force3D: true,
-                  },
-                  startP
-                );
-              });
-            }
-
-            newLabelProgressMap.set(seg.itemIdx, endP);
+            });
           }
 
-          tl.addLabel(seg.labelName, endP);
+          newLabelProgressMap.set(seg.itemIdx, settleP);
+          snapPoints.push(settleP);
+          tl.addLabel(seg.labelName, settleP);
         } else {
-          // chapterBoundary or break: label at midpoint so snap lands cleanly on transition
-          const lblP = startP + durP * 0.45;
-          tl.addLabel(seg.labelName, lblP);
+          snapPoints.push(settleP);
+          tl.addLabel(seg.labelName, settleP);
         }
       });
 
+      snapPoints.push(1.0);
       labelProgressMapRef.current = newLabelProgressMap;
 
       // Final hold through 500vh
       tl.set({}, {}, 1.0);
       tl.addLabel("end", 1.0);
 
-      // Dev-only digit assertion after updating year numerals
+      // Dev-only assertion confirming rendered year digits match target milestone year
       const assertVisibleOdometerYear = (expectedYear: number) => {
         if (process.env.NODE_ENV !== "development") return;
         const chars = inDigits.map((el) => el?.dataset.digit ?? "?");
@@ -1783,33 +1856,58 @@ export function CompaniesChapters() {
         }
       };
 
-      let lastAnnounced = firstYearNum;
       let lastFootprintYear = firstYearNum;
+      let desiredMilestoneIdx = -1;
+      let stepTimer: number | null = null;
+
+      const clearStepTimer = () => {
+        if (stepTimer !== null) {
+          window.clearTimeout(stepTimer);
+          stepTimer = null;
+        }
+      };
+
+      const stepTowardDesired = () => {
+        clearStepTimer();
+        if (desiredMilestoneIdx === currItemIdx) return;
+
+        if (desiredMilestoneIdx < 0) {
+          activateMilestone(-1, true);
+          return;
+        }
+
+        const gap = desiredMilestoneIdx - currItemIdx;
+        if (Math.abs(gap) <= 3 && Math.abs(gap) > 1 && currItemIdx >= 0) {
+          const nextIdx = currItemIdx + Math.sign(gap);
+          activateMilestone(nextIdx, nextIdx < currItemIdx);
+          stepTimer = window.setTimeout(stepTowardDesired, 120);
+        } else {
+          activateMilestone(
+            desiredMilestoneIdx,
+            desiredMilestoneIdx < currItemIdx
+          );
+        }
+      };
 
       const syncAtProgress = (progress: number) => {
-        // 1. Before moveLeft finishes: stay clean on opening
+        // 1. Before moveLeft finishes: stay clean on opening 2011
         const showStory = progress >= introTotalEndP - 0.015;
         if (showStory !== introSettled) {
           introSettled = showStory;
           if (!showStory) {
-            swapHeaderTimeBased(-1, true);
-            swapYearItemTimeBased(-1, true);
-            transitionEraWash(0);
-            if (Number(currentYearStr) !== firstYearNum) {
-              transitionFallingYear(firstYearNum);
-              lastAnnounced = firstYearNum;
-              setAnnouncedYear(firstYearStr);
+            desiredMilestoneIdx = -1;
+            clearStepTimer();
+            activateMilestone(-1, true);
+            if (inBreak) {
+              setBreakVisible(false, false);
             }
-            if (footprintEl) {
-              gsap.to(footprintEl, { autoAlpha: 0, duration: 0.25 });
-            }
-          } else {
-            setColWrapsOverflow("visible");
+            return;
           }
+          setColWrapsOverflow("visible");
         }
         if (!showStory) return;
 
-        // 2. Find active segment
+        // 2. Compute active milestone & break overlay from the SAME scroll position
         let activeSeg = segments[0];
         for (let i = segments.length - 1; i >= 0; i--) {
           const s = segments[i];
@@ -1819,14 +1917,14 @@ export function CompaniesChapters() {
           }
         }
 
-        const rev = activeSeg.year < lastAnnounced;
-
-        // Break overlay handling
         if (activeSeg.type === "break") {
-          if (activeSeg.year !== Number(currentYearStr)) {
-            transitionFallingYear(activeSeg.year);
-            lastAnnounced = activeSeg.year;
-            setAnnouncedYear(String(activeSeg.year));
+          desiredMilestoneIdx = activeSeg.itemIdx;
+          if (currItemIdx !== activeSeg.itemIdx) {
+            clearStepTimer();
+            activateMilestone(
+              activeSeg.itemIdx,
+              activeSeg.itemIdx < currItemIdx
+            );
           }
           setBreakVisible(true, false);
           return;
@@ -1835,81 +1933,9 @@ export function CompaniesChapters() {
           setBreakVisible(false, activeSeg.chapterIdx >= 3);
         }
 
-        // Falling digits on year changes (scroll forward and backward)
-        if (activeSeg.year !== Number(currentYearStr)) {
-          transitionFallingYear(activeSeg.year);
-          lastAnnounced = activeSeg.year;
-          setAnnouncedYear(String(activeSeg.year));
-          assertVisibleOdometerYear(activeSeg.year);
-        }
-
-        // Era background wipe & header
-        const targetEra = activeSeg.chapterIdx;
-        if (targetEra !== currEraBgIdx) {
-          transitionEraWash(targetEra);
-        }
-        if (targetEra !== currChapterIdx) {
-          swapHeaderTimeBased(targetEra, targetEra < currChapterIdx);
-        }
-
-        // Footprint visibility (Ch 2+) & node progress
-        if (footprintEl) {
-          const showFootprint = targetEra >= 1;
-          gsap.to(footprintEl, {
-            autoAlpha: showFootprint ? 1 : 0,
-            duration: 0.35,
-            overwrite: "auto",
-          });
-        }
-        if (activeSeg.year !== lastFootprintYear) {
-          lastFootprintYear = activeSeg.year;
-          setActiveFootprintYear(activeSeg.year);
-          const fpStates = siteContent.footprint;
-          const reachedCount = fpStates.filter(
-            (st) => st.year <= activeSeg.year
-          ).length;
-          const frac =
-            fpStates.length > 1
-              ? Math.max(0, (reachedCount - 1) / (fpStates.length - 1))
-              : 0;
-          if (footprintFillRef.current) {
-            gsap.to(footprintFillRef.current, {
-              scaleX: frac,
-              duration: 0.45,
-              ease: "power2.out",
-              overwrite: "auto",
-            });
-          }
-          fpStates.forEach((st, idx) => {
-            if (
-              activeSeg.year >= st.year &&
-              !pulsedStatesRef.current.has(idx) &&
-              footprintEl
-            ) {
-              pulsedStatesRef.current.add(idx);
-              const dot = footprintEl.querySelector<HTMLElement>(
-                `[data-fp-dot="${idx}"]`
-              );
-              if (dot) {
-                gsap.fromTo(
-                  dot,
-                  { scale: 1 },
-                  {
-                    scale: 1.45,
-                    duration: 0.25,
-                    yoyo: true,
-                    repeat: 1,
-                    ease: "power2.out",
-                  }
-                );
-              }
-            }
-          });
-        }
-
-        // Content item swap when entering an item year
-        if (activeSeg.itemIdx !== currItemIdx) {
-          swapYearItemTimeBased(activeSeg.itemIdx, rev);
+        if (activeSeg.itemIdx !== desiredMilestoneIdx) {
+          desiredMilestoneIdx = activeSeg.itemIdx;
+          stepTowardDesired();
         }
       };
 
@@ -1926,7 +1952,7 @@ export function CompaniesChapters() {
         animation: tl,
         snap: CONFIG.ENABLE_YEAR_SNAP
           ? {
-              snapTo: CONFIG.snap.snapTo,
+              snapTo: snapPoints,
               duration: CONFIG.snap.duration,
               delay: CONFIG.snap.delay,
               inertia: CONFIG.snap.inertia,
@@ -1959,6 +1985,11 @@ export function CompaniesChapters() {
 
       return () => {
         cancelled = true;
+        clearStepTimer();
+        if (activeMilestoneTl) {
+          activeMilestoneTl.kill();
+          activeMilestoneTl = null;
+        }
         if (refreshTimer !== null) window.clearTimeout(refreshTimer);
         if (eraVarTimer !== null) window.clearTimeout(eraVarTimer);
         window.removeEventListener("load", scheduleRefresh);
