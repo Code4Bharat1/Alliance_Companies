@@ -1,5 +1,66 @@
 export type AccentKey = "orange" | "blue" | "green" | "navy";
 
+export type EraThemeKey =
+  | "foundation"
+  | "student-alliance"
+  | "student-alliance-red"
+  | "student-alliance-green"
+  | "nexcore-alliance"
+  | "nexcore-institute"
+  | "ecosystem";
+
+export interface EraTheme {
+  bg: string;
+  tintBg: string;
+  text: string;
+  tintText: string;
+  accent: string;
+  accentText: string;
+  tintAccent: string;
+  secondary: string;
+  outline: string;
+  tintOutline: string;
+}
+
+export interface ChapterBreakSpec {
+  image: string;
+  alt: string;
+  year: string;
+  caption: string;
+}
+
+export interface EraChapterSpec {
+  id: string;
+  no: string;
+  label: string;
+  title: string;
+  giantWord: string;
+  years: readonly number[];
+  theme: EraThemeKey;
+  marqueeBadges?: readonly string[];
+  break?: ChapterBreakSpec;
+}
+
+export interface FootprintState {
+  name: string;
+  year: number;
+}
+
+export type ThemeKey =
+  | "group"
+  | "student-alliance"
+  | "nexcore-alliance"
+  | "nexcore-institute"
+  | "edumomentum";
+
+export interface CompanyTheme {
+  accent: string;
+  accentText: string;
+  secondary: string;
+  ink: string;
+  tint: string;
+}
+
 export interface StatementSegment {
   text: string;
   highlight?: boolean;
@@ -34,6 +95,7 @@ export interface CompanyFloodConfig {
 
 export interface CompanyItem {
   id: string;
+  themeKey: ThemeKey;
   name: string;
   logo: string;
   launchYear?: string;
@@ -78,6 +140,7 @@ export interface TimelineItem {
   stats?: readonly TimelineStat[];
   badges?: readonly string[];
   type: TimelineItemType;
+  theme: ThemeKey;
   companyKey?: TimelineCompanyKey;
   stamps?: readonly ChapterStamp[];
 }
@@ -313,6 +376,7 @@ export const siteContent = {
   companies: [
     {
       id: "nexcore-institute",
+      themeKey: "nexcore-institute",
       name: "Nexcore Institute",
       logo: "/logo/nexcore_institute.png",
       launchYear: "2025",
@@ -341,6 +405,7 @@ export const siteContent = {
     },
     {
       id: "nexcore-alliance",
+      themeKey: "nexcore-alliance",
       name: "Nexcore Alliance",
       logo: "/logo/nexcore_alliance_cropped.png",
       launchYear: "2024",
@@ -369,6 +434,7 @@ export const siteContent = {
     },
     {
       id: "student-alliance",
+      themeKey: "student-alliance",
       name: "Student Alliance",
       logo: "/logo/student_alliance_cropped.png",
       launchYear: "2016",
@@ -397,6 +463,7 @@ export const siteContent = {
     },
     {
       id: "edu-momentum",
+      themeKey: "edumomentum",
       name: "Edu-Momentum",
       logo: "/logo/edumomentum_cropped.png",
       taglinePrefix: "Empowering education through ",
@@ -423,40 +490,226 @@ export const siteContent = {
       },
     },
   ] satisfies CompanyItem[],
+  themes: {
+    group: {
+      accent: "#F28C28",
+      accentText: "#B45309",
+      secondary: "#0B1F3A",
+      ink: "#0B1F3A",
+      tint: "#EEF4FD",
+    },
+    "student-alliance": {
+      accent: "#0F7C46",
+      accentText: "#0F7C46",
+      secondary: "#E13F45",
+      ink: "#1B1B3A",
+      tint: "#EAF5EF",
+    },
+    "nexcore-alliance": {
+      accent: "#1FA5D6",
+      accentText: "#08739E",
+      secondary: "#D9582A",
+      ink: "#242424",
+      tint: "#E8F6FC",
+    },
+    "nexcore-institute": {
+      accent: "#2283C0",
+      accentText: "#1A6FA6",
+      secondary: "#F47A0C",
+      ink: "#242424",
+      tint: "#EAF2FA",
+    },
+    edumomentum: {
+      accent: "#3A8AD8",
+      accentText: "#2B6CB0",
+      secondary: "#242424",
+      ink: "#242424",
+      tint: "#EAF2FC",
+    },
+  } satisfies Record<ThemeKey, CompanyTheme>,
+  eraThemes: {
+    foundation: {
+      bg: "#F4EFE6",
+      tintBg: "#EEF4FD",
+      text: "#0B1F3A",
+      tintText: "#0B1F3A",
+      accent: "#1B2B65",
+      accentText: "#1B2B65",
+      tintAccent: "#1B2B65",
+      secondary: "#DE3836",
+      outline: "#0B1F3A",
+      tintOutline: "#0B1F3A",
+    },
+    "student-alliance": {
+      bg: "#1B2B65",
+      tintBg: "#EAF5EF",
+      text: "#FFF8EE",
+      tintText: "#1B1B3A",
+      accent: "#7DD3FC",
+      accentText: "#7DD3FC",
+      tintAccent: "#0F7C46",
+      secondary: "#DE3836",
+      outline: "#FFF8EE",
+      tintOutline: "#1B1B3A",
+    },
+    "student-alliance-red": {
+      bg: "#B91C24",
+      tintBg: "#FDF2F2",
+      text: "#FFF8EE",
+      tintText: "#7F1D1D",
+      accent: "#FDE68A",
+      accentText: "#FDE68A",
+      tintAccent: "#B91C24",
+      secondary: "#FFF8EE",
+      outline: "#FFF8EE",
+      tintOutline: "#7F1D1D",
+    },
+    "student-alliance-green": {
+      bg: "#0B5C37",
+      tintBg: "#EAF5EF",
+      text: "#FFF8EE",
+      tintText: "#1B1B3A",
+      accent: "#8EE3B0",
+      accentText: "#8EE3B0",
+      tintAccent: "#0F7C46",
+      secondary: "#E13F45",
+      outline: "#FFF8EE",
+      tintOutline: "#1B1B3A",
+    },
+    "nexcore-alliance": {
+      bg: "#074E68",
+      tintBg: "#E8F6FC",
+      text: "#FFF8EE",
+      tintText: "#242424",
+      accent: "#5FD3F3",
+      accentText: "#5FD3F3",
+      tintAccent: "#08739E",
+      secondary: "#FF8A5B",
+      outline: "#FFF8EE",
+      tintOutline: "#242424",
+    },
+    "nexcore-institute": {
+      bg: "#125496",
+      tintBg: "#EAF2FA",
+      text: "#FFF8EE",
+      tintText: "#242424",
+      accent: "#FFB066",
+      accentText: "#FFC78F",
+      tintAccent: "#1A6FA6",
+      secondary: "#F47A0C",
+      outline: "#FFF8EE",
+      tintOutline: "#242424",
+    },
+    ecosystem: {
+      bg: "#F4EFE6",
+      tintBg: "#EEF4FD",
+      text: "#0B1F3A",
+      tintText: "#0B1F3A",
+      accent: "#F28C28",
+      accentText: "#B45309",
+      tintAccent: "#F28C28",
+      secondary: "#DE3836",
+      outline: "#0B1F3A",
+      tintOutline: "#0B1F3A",
+    },
+  } satisfies Record<EraThemeKey, EraTheme>,
+  chapters: [
+    {
+      id: "foundation",
+      no: "01",
+      label: "Foundation",
+      title: "THE FIRST CLASSROOM",
+      giantWord: "CLASSROOM",
+      years: [2011, 2012],
+      theme: "foundation",
+    },
+    {
+      id: "labs",
+      no: "02",
+      label: "Student Alliance",
+      title: "FROM WORKSHOPS TO LABS",
+      giantWord: "LABORATORIES",
+      years: [2014, 2016],
+      theme: "student-alliance",
+    },
+    {
+      id: "recognition",
+      no: "03",
+      label: "Student Alliance",
+      title: "EXPANSION & RECOGNITION",
+      giantWord: "RECOGNITION",
+      years: [2017, 2018, 2019],
+      theme: "student-alliance-red",
+      marqueeBadges: [
+        "Best Start-up Idea Award",
+        "Best Use of Technology Award",
+        "Global Outreach Awards",
+        "Golden Book of World Records",
+        "Top 5 Start-up in Maharashtra",
+      ],
+      break: {
+        image:
+          "https://images.unsplash.com/photo-1523580494863-6f3031224c94?auto=format&fit=crop&w=1400&q=80",
+        alt: "Award ceremony and institutional milestone celebration",
+        year: "2019",
+        caption: "2019 — Awards and innovation",
+      },
+    },
+    {
+      id: "patents",
+      no: "04",
+      label: "Student Alliance",
+      title: "PATENTS & PROCUREMENT",
+      giantWord: "PROCUREMENT",
+      years: [2020, 2021],
+      theme: "student-alliance-green",
+    },
+    {
+      id: "it",
+      no: "05",
+      label: "Nexcore Alliance",
+      title: "THE IT BUSINESS",
+      giantWord: "ENTERPRISE",
+      years: [2022, 2023, 2024],
+      theme: "nexcore-alliance",
+    },
+    {
+      id: "institute",
+      no: "06",
+      label: "Nexcore Institute",
+      title: "NEXCORE INSTITUTE",
+      giantWord: "INSTITUTE",
+      years: [2025],
+      theme: "nexcore-institute",
+    },
+    {
+      id: "ecosystem",
+      no: "07",
+      label: "Alliance Group",
+      title: "THE ECOSYSTEM",
+      giantWord: "ECOSYSTEM",
+      years: [2026],
+      theme: "ecosystem",
+    },
+  ] satisfies EraChapterSpec[],
+  footprint: [
+    { name: "Maharashtra", year: 2011 },
+    { name: "Karnataka", year: 2017 },
+    { name: "Rajasthan", year: 2020 },
+    { name: "Uttar Pradesh", year: 2023 },
+    { name: "Assam", year: 2025 },
+  ] satisfies FootprintState[],
   // TODO: Swap placeholder Unsplash/company stamp URLs below with real archival milestone photography later.
   timeline: {
     openingLabel: "The journey begins",
     ecosystemLabel: "Four specialised ventures",
-    theme: {
-      chapterText: "#0B1F3A",
-      chapterRule: "rgba(11, 31, 58, 0.25)",
-      statAccent: "#F28C28",
-      badgeBorder: "rgba(11, 31, 58, 0.28)",
-      prefixNavy: "#0B1F3A",
-      highlightOrange: "#F28C28",
+    railTheme: {
+      track: "rgba(11, 31, 58, 0.18)",
+      inactiveDot: "#FFFFFF",
+      inactiveBorder: "rgba(11, 31, 58, 0.42)",
+      inactiveLabel: "rgba(11, 31, 58, 0.65)",
       cardSurface: "#FFFFFF",
-      borderAccents: {
-        orange: "#F28C28",
-        blue: "#1E6FD9",
-        green: "#1F7A45",
-        navy: "#0B1F3A",
-      } satisfies Record<AccentKey, string>,
-      ecosystemPanel: {
-        bg: "#0B1F3A",
-        text: "#FFF8EE",
-        accent: "#F28C28",
-        ring: "#F28C28",
-      },
-      rail: {
-        track: "rgba(11, 31, 58, 0.18)",
-        fill: "#F28C28",
-        activeDot: "#F28C28",
-        activeBorder: "#0B1F3A",
-        inactiveDot: "#FFF8EE",
-        inactiveBorder: "rgba(11, 31, 58, 0.45)",
-        activeLabel: "#0B1F3A",
-        inactiveLabel: "rgba(11, 31, 58, 0.65)",
-      },
+      cardBorderSubtle: "rgba(11, 31, 58, 0.12)",
     },
     items: [
       {
@@ -465,6 +718,7 @@ export const siteContent = {
         body: "Started the education journey through Mathematics teaching and academic training in Mumbai. The foundation of what would become Student Alliance.",
         stats: [{ value: "July 2011", label: "Academic teaching career began" }],
         type: "chapter",
+        theme: "group",
         stamps: [
           {
             src: "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80",
@@ -486,6 +740,7 @@ export const siteContent = {
         body: "Robotics workshops introduced, taking learning beyond textbooks and into practical technology. The founder also began his Assistant Professor career in Electronics & Telecommunication Engineering in July 2012.",
         stats: [{ value: "July 2012", label: "Assistant Professor career began" }],
         type: "chapter",
+        theme: "student-alliance",
         stamps: [
           {
             src: "https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=1100&q=80",
@@ -507,6 +762,7 @@ export const siteContent = {
         headline: "From workshops to laboratories",
         body: "Expanded into full-scale robotics laboratory setups, moving from short-term workshops to permanent institutional infrastructure.",
         type: "chapter",
+        theme: "student-alliance",
         stamps: [
           {
             src: "https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=1100&q=80",
@@ -528,6 +784,7 @@ export const siteContent = {
         headline: "Student Alliance LLP incorporated",
         body: "The education venture received its formal business structure, creating a dedicated platform for EdTech, robotics and institutional solutions.",
         type: "launch",
+        theme: "student-alliance",
         companyKey: "student-alliance",
       },
       {
@@ -536,6 +793,7 @@ export const siteContent = {
         body: "Student Alliance expanded its published state footprint beyond Maharashtra.",
         badges: ["Karnataka"],
         type: "chapter",
+        theme: "student-alliance",
         stamps: [
           {
             src: "https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=1100&q=80",
@@ -555,6 +813,7 @@ export const siteContent = {
         ],
         badges: ["Best Start-up Idea Award"],
         type: "chapter",
+        theme: "student-alliance",
         stamps: [
           {
             src: "https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&w=1100&q=80",
@@ -581,6 +840,7 @@ export const siteContent = {
           "Top 5 Start-up in Maharashtra",
         ],
         type: "chapter",
+        theme: "student-alliance",
         stamps: [
           {
             src: "https://images.unsplash.com/photo-1523580494863-6f3031224c94?auto=format&fit=crop&w=1000&q=80",
@@ -602,6 +862,7 @@ export const siteContent = {
         ],
         badges: ["Rajasthan"],
         type: "chapter",
+        theme: "student-alliance",
         stamps: [
           {
             src: "https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1400&q=80",
@@ -623,6 +884,7 @@ export const siteContent = {
         body: "GeM order compilation records 78 order entries, including Atal Innovation Mission / Atal Tinkering Lab, Government Law College Ernakulam, Kerala Agricultural University, Department of Science & Technology and other government and institutional buyers.",
         stats: [{ value: "78", label: "GeM order entries" }],
         type: "chapter",
+        theme: "student-alliance",
         stamps: [
           {
             src: "https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=1100&q=80",
@@ -644,6 +906,7 @@ export const siteContent = {
         headline: "The IT business takes shape",
         body: "IT services developed as a specialised operation, serving customised software and international technology requirements.",
         type: "chapter",
+        theme: "nexcore-alliance",
         stamps: [
           {
             src: "https://images.unsplash.com/photo-1600880292203-757bb62b4baf?auto=format&fit=crop&w=1400&q=80",
@@ -666,6 +929,7 @@ export const siteContent = {
         stats: [{ value: "4th", label: "state reached" }],
         badges: ["Uttar Pradesh"],
         type: "chapter",
+        theme: "student-alliance",
         stamps: [
           {
             src: "https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=1200&q=80",
@@ -681,6 +945,7 @@ export const siteContent = {
         headline: "Nexcore Alliance LLP incorporated",
         body: "The IT business received its formal LLP identity, focused on enterprise software, AI, SaaS, cloud and digital transformation.",
         type: "launch",
+        theme: "nexcore-alliance",
         companyKey: "nexcore-alliance",
       },
       {
@@ -693,6 +958,7 @@ export const siteContent = {
           "B.Voc Multimedia & Animation",
         ],
         type: "launch",
+        theme: "nexcore-institute",
         companyKey: "nexcore-institute",
       },
       {
@@ -708,6 +974,7 @@ export const siteContent = {
           { value: "23,000+", label: "Smart Board installations" },
         ],
         type: "ecosystem",
+        theme: "group",
       },
     ] satisfies TimelineItem[],
   },

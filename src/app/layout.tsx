@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Instrument_Serif, Montserrat } from "next/font/google";
+import { Barlow_Condensed, Instrument_Serif, Montserrat } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
 import { siteContent } from "@/data/content";
@@ -10,7 +10,9 @@ const satoshi = localFont({
   src: "./fonts/Satoshi-Variable.woff2",
   variable: "--font-satoshi",
   weight: "300 900",
-  display: "swap",
+  display: "block",
+  preload: true,
+  adjustFontFallback: "Arial",
 });
 
 const instrumentSerif = Instrument_Serif({
@@ -18,14 +20,27 @@ const instrumentSerif = Instrument_Serif({
   subsets: ["latin"],
   weight: ["400"],
   style: ["normal", "italic"],
-  display: "swap",
+  display: "block",
+  preload: true,
+  adjustFontFallback: true,
 });
 
 const montserrat = Montserrat({
   variable: "--font-logo",
   subsets: ["latin"],
   weight: ["500", "600"],
-  display: "swap",
+  display: "block",
+  preload: true,
+  adjustFontFallback: true,
+});
+
+const barlowCondensed = Barlow_Condensed({
+  variable: "--font-editorial-display",
+  subsets: ["latin"],
+  weight: ["700", "800"],
+  display: "block",
+  preload: true,
+  adjustFontFallback: true,
 });
 
 export const metadata: Metadata = {
@@ -41,7 +56,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${satoshi.variable} ${instrumentSerif.variable} ${montserrat.variable}`}
+      className={`${satoshi.variable} ${instrumentSerif.variable} ${montserrat.variable} ${barlowCondensed.variable}`}
     >
       <body className="min-h-screen text-[var(--color-navy)] font-sans antialiased">
         <ScrollReset />

@@ -36,40 +36,21 @@ export function ScrollReset() {
   }, []);
 
   useEffect(() => {
-    let cancelled = false;
-
-    const resetAndRefresh = () => {
-      if (cancelled) return;
-      forceScrollTop();
-      ScrollTrigger.refresh();
-    };
-
-    if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(resetAndRefresh);
-    }
-
-    const onLoad = () => {
-      resetAndRefresh();
-    };
-
     const onBeforeExit = () => {
       window.scrollTo(0, 0);
     };
 
     const onPageShow = (event: PageTransitionEvent) => {
       if (event.persisted) {
-        resetAndRefresh();
+        forceScrollTop();
       }
     };
 
-    window.addEventListener("load", onLoad);
     window.addEventListener("pagehide", onBeforeExit);
     window.addEventListener("beforeunload", onBeforeExit);
     window.addEventListener("pageshow", onPageShow);
 
     return () => {
-      cancelled = true;
-      window.removeEventListener("load", onLoad);
       window.removeEventListener("pagehide", onBeforeExit);
       window.removeEventListener("beforeunload", onBeforeExit);
       window.removeEventListener("pageshow", onPageShow);

@@ -5,6 +5,8 @@ import { siteContent } from "@/data/content";
 import { scrollToSection, scrollToTop } from "@/lib/scroll";
 import Logo from "@/components/ui/Logo";
 
+const HIDDEN_HERO_LOGO_STYLE = { visibility: "hidden", opacity: 0 } as const;
+
 export function Navbar() {
   const [reducedMotion, setReducedMotion] = useState(false);
   const [viewportMode, setViewportMode] = useState<"desktop" | "tablet" | "mobile">("desktop");
@@ -55,7 +57,7 @@ export function Navbar() {
         />
 
         <div className="relative z-20 mx-auto flex h-full max-w-7xl items-center justify-between px-6 sm:px-10 py-0">
-          {/* Left: Dock target placeholder sized for <Logo size={8.5} /> (~170px x 40px) */}
+          {/* Left: Dock target placeholder with fixed dimensions matching <Logo /> */}
           <div
             id="logo-dock"
             className="relative flex items-center pointer-events-auto"
@@ -64,11 +66,18 @@ export function Navbar() {
                 ? {
                     width: "170px",
                     height: "40px",
+                    minWidth: "170px",
+                    minHeight: "40px",
                   }
-                : undefined
+                : {
+                    width: "130px",
+                    height: "33px",
+                    minWidth: "130px",
+                    minHeight: "33px",
+                  }
             }
           >
-            {/* Single <Logo /> element: size=64 fixed on desktop pinned mode; size=8.5 tablet/reducedMotion; size=7 compact mobile */}
+            {/* Single <Logo /> element: starts hidden on desktop pinned mode until Hero measures & fades in */}
             <a
               id="brand-logo"
               href="#hero"
@@ -79,9 +88,10 @@ export function Navbar() {
               aria-label={siteContent.brand.name}
               className={
                 isPinnedHeroMode
-                  ? "fixed top-0 left-0 z-[60] block pointer-events-auto origin-top-left [transform:translate3d(calc(50vw-22%),calc(40vh-22%),0)_scale(0.44)] focus-visible:rounded-md"
+                  ? "fixed top-0 left-0 z-[60] block pointer-events-auto origin-top-left focus-visible:rounded-md"
                   : "relative flex items-center pointer-events-auto focus-visible:rounded-md"
               }
+              style={isPinnedHeroMode ? HIDDEN_HERO_LOGO_STYLE : undefined}
             >
               {isPinnedHeroMode ? (
                 <Logo size={64} />

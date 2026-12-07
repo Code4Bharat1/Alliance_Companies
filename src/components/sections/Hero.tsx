@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { siteContent } from "@/data/content";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
+import { getLocomotiveScroll } from "@/lib/scroll";
 import { Marquee } from "@/components/ui/Marquee";
 
 export function Hero() {
@@ -12,6 +13,7 @@ export function Hero() {
   const logoSlotRef = useRef<HTMLDivElement | null>(null);
   const mobileHeadingRef = useRef<HTMLDivElement | null>(null);
   const scrollHintRef = useRef<HTMLDivElement | null>(null);
+  const hasRevealedLogoRef = useRef(false);
   const [reducedMotion, setReducedMotion] = useState(false);
 
   useEffect(() => {
@@ -42,162 +44,239 @@ export function Hero() {
     const mm = gsap.matchMedia();
 
     mm.add("(min-width: 1024px)", () => {
-      const ctx = gsap.context(() => {
-        const syncSlotDimensions = () => {
-          const unscaledWidth = brandLogo.offsetWidth;
-          const unscaledHeight = brandLogo.offsetHeight;
-          if (!unscaledWidth || !unscaledHeight) return;
-          const slotScale = logoSlot.offsetWidth / unscaledWidth;
-          logoSlot.style.height = `${unscaledHeight * slotScale}px`;
-        };
+      let cancelled = false;
+      let ctx: gsap.Context | null = null;
+      let revealTween: gsap.core.Tween | null = null;
 
-        syncSlotDimensions();
-
-        const getHeroStart = () => {
-          syncSlotDimensions();
-          const unscaledWidth = brandLogo.offsetWidth;
-          const sectionRect = section.getBoundingClientRect();
-          const slotRect = logoSlot.getBoundingClientRect();
-          const startScale = slotRect.width / unscaledWidth;
-
-          return {
-            x: slotRect.left - sectionRect.left,
-            y: slotRect.top - sectionRect.top,
-            scale: startScale,
-          };
-        };
-
-        const getDockTarget = () => {
-          const unscaledWidth = brandLogo.offsetWidth;
-          const unscaledHeight = brandLogo.offsetHeight;
-          const dockRect = logoDock.getBoundingClientRect();
-          const dockScale = dockRect.width / unscaledWidth;
-
-          return {
-            x: dockRect.left,
-            y: dockRect.top + (dockRect.height - unscaledHeight * dockScale) / 2,
-            scale: dockScale,
-          };
-        };
-
-        if (statementEl) {
-          gsap.set(statementEl, { y: () => window.innerHeight });
+      const forceTop = () => {
+        window.scrollTo(0, 0);
+        const loco = getLocomotiveScroll();
+        if (loco) {
+          loco.scrollTo(0, { immediate: true, force: true });
         }
+      };
 
-        const tl = gsap.timeline({
-          scrollTrigger: {
-            trigger: section,
-            start: "top top",
-            end: "+=100%",
-            pin: true,
-            pinSpacing: false,
-            scrub: 1,
-            anticipatePin: 1,
-            invalidateOnRefresh: true,
-          },
-        });
+      const setupDesktopHero = async () => {
+        // 1. Scroll restoration & immediate scroll reset
+        if ("scrollRestoration" in history) {
+          history.scrollRestoration = "manual";
+        }
+        forceTop();
 
-        // Animate the single fixed <Logo size={64} /> from the flex placeholder into #logo-dock
-        tl.fromTo(
-          brandLogo,
-          {
-            x: () => getHeroStart().x,
-            y: () => getHeroStart().y,
-            scale: () => getHeroStart().scale,
+        // 2. Wait for fonts before measuring logo / dock rects
+        if (document.fonts && document.fonts.ready) {
+          try {
+            await document.fonts.ready;
+          } catch {
+            // Proceed safely if font readiness rejects
+          }
+        }
+        if (cancelled) return;
+
+        // Ensure scroll remains pinned at top right before measuring
+        forceTop();
+
+        // 3. Measure, set initial transforms via gsap.set, and build scrubbed timeline
+        ctx = gsap.context(() => {
+          const syncSlotDimensions = () => {
+            const unscaledWidth = brandLogo.offsetWidth;
+            const unscaledHeight = brandLogo.offsetHeight;
+            if (!unscaledWidth || !unscaledHeight) return;
+            const slotScale = logoSlot.offsetWidth / unscaledWidth;
+            logoSlot.style.height = `${unscaledHeight * slotScale}px`;
+          };
+
+          const getHeroStart = () => {
+            syncSlotDimensions();
+            const unscaledWidth = brandLogo.offsetWidth || 1;
+            const sectionRect = section.getBoundingClientRect();
+            const slotRect = logoSlot.getBoundingClientRect();
+            const startScale = slotRect.width / unscaledWidth;
+
+            return {
+              x: slotRect.left - sectionRect.left,
+              y: slotRect.top - sectionRect.top,
+              scale: startScale,
+            };
+          };
+
+          const getDockTarget = () => {
+            const unscaledWidth = brandLogo.offsetWidth || 1;
+            const unscaledHeight = brandLogo.offsetHeight || 1;
+            const dockRect = logoDock.getBoundingClientRect();
+            const dockScale = dockRect.width / unscaledWidth;
+
+            return {
+              x: dockRect.left,
+              y: dockRect.top + (dockRect.height - unscaledHeight * dockScale) / 2,
+              scale: dockScale,
+            };
+          };
+
+          const initialStart = getHeroStart();
+          gsap.set(brandLogo, {
+            x: initialStart.x,
+            y: initialStart.y,
+            scale: initialStart.scale,
             transformOrigin: "left top",
-          },
-          {
-            x: () => getDockTarget().x,
-            y: () => getDockTarget().y,
-            scale: () => getDockTarget().scale,
-            transformOrigin: "left top",
-            ease: "none",
             force3D: true,
-            duration: 1,
-          },
-          0
-        );
+          });
 
-        // "Scroll to explore" hint fades out + moves up within the first 15%
-        if (scrollHint) {
-          tl.fromTo(
-            scrollHint,
-            { opacity: 1, y: 0 },
-            {
-              opacity: 0,
-              y: -14,
-              ease: "none",
-              duration: 0.15,
+          if (statementEl) {
+            gsap.set(statementEl, { y: () => window.innerHeight });
+          }
+
+          const tl = gsap.timeline({
+            scrollTrigger: {
+              trigger: section,
+              start: "top top",
+              end: "+=100%",
+              pin: true,
+              pinSpacing: false,
+              scrub: 1,
+              anticipatePin: 1,
+              invalidateOnRefresh: true,
             },
-            0
-          );
-        }
+          });
 
-        // Marquee rows fade out completely by 55% of the timeline
-        const marqueeFadeTargets = [marqueeRow1, marqueeRow2].filter(
-          Boolean
-        ) as HTMLElement[];
-
-        if (marqueeFadeTargets.length) {
+          // Animate the single fixed <Logo size={64} /> from the flex placeholder into #logo-dock
           tl.fromTo(
-            marqueeFadeTargets,
-            { opacity: 1 },
+            brandLogo,
             {
-              opacity: 0,
-              ease: "none",
-              duration: 0.55,
+              x: () => getHeroStart().x,
+              y: () => getHeroStart().y,
+              scale: () => getHeroStart().scale,
+              transformOrigin: "left top",
             },
-            0
-          );
-        }
-
-        // Statement rises cleanly from below (100svh -> 0) over 25% -> 90% of the timeline
-        if (statementEl) {
-          tl.fromTo(
-            statementEl,
-            { y: () => window.innerHeight },
             {
-              y: 0,
+              x: () => getDockTarget().x,
+              y: () => getDockTarget().y,
+              scale: () => getDockTarget().scale,
+              transformOrigin: "left top",
               ease: "none",
               force3D: true,
-              duration: 0.65,
+              duration: 1,
             },
-            0.25
+            0
           );
+
+          // "Scroll to explore" hint fades out + moves up within the first 15%
+          if (scrollHint) {
+            tl.fromTo(
+              scrollHint,
+              { opacity: 1, y: 0 },
+              {
+                opacity: 0,
+                y: -14,
+                ease: "none",
+                duration: 0.15,
+              },
+              0
+            );
+          }
+
+          // Marquee rows fade out completely by 55% of the timeline
+          const marqueeFadeTargets = [marqueeRow1, marqueeRow2].filter(
+            Boolean
+          ) as HTMLElement[];
+
+          if (marqueeFadeTargets.length) {
+            tl.fromTo(
+              marqueeFadeTargets,
+              { opacity: 1 },
+              {
+                opacity: 0,
+                ease: "none",
+                duration: 0.55,
+              },
+              0
+            );
+          }
+
+          // Statement rises cleanly from below (100svh -> 0) over 25% -> 90% of the timeline
+          if (statementEl) {
+            tl.fromTo(
+              statementEl,
+              { y: () => window.innerHeight },
+              {
+                y: 0,
+                ease: "none",
+                force3D: true,
+                duration: 0.65,
+              },
+              0.25
+            );
+          }
+
+          // Navbar background/border and CTA fade in over the last 40% as the logo arrives
+          if (navbarBackdrop) {
+            tl.fromTo(
+              navbarBackdrop,
+              { opacity: 0 },
+              {
+                opacity: 1,
+                ease: "none",
+                duration: 0.4,
+              },
+              0.6
+            );
+          }
+
+          if (navbarCta) {
+            tl.fromTo(
+              navbarCta,
+              { autoAlpha: 0 },
+              {
+                autoAlpha: 1,
+                ease: "none",
+                duration: 0.4,
+              },
+              0.6
+            );
+          }
+        });
+
+        if (cancelled) {
+          ctx?.revert();
+          return;
         }
 
-        // Navbar background/border and CTA fade in over the last 40% as the logo arrives
-        if (navbarBackdrop) {
-          tl.fromTo(
-            navbarBackdrop,
-            { opacity: 0 },
+        // 4. Refresh ScrollTrigger ONCE with fonts & initial rects settled
+        ScrollTrigger.refresh();
+        if (cancelled) return;
+
+        // 5. Reveal hero logo with a one-time 0.4s opacity fade (Strict-Mode idempotent)
+        if (!hasRevealedLogoRef.current) {
+          hasRevealedLogoRef.current = true;
+          revealTween = gsap.fromTo(
+            brandLogo,
+            { visibility: "visible", opacity: 0 },
             {
               opacity: 1,
-              ease: "none",
               duration: 0.4,
-            },
-            0.6
+              ease: "power2.out",
+              overwrite: "auto",
+            }
           );
+        } else {
+          gsap.set(brandLogo, { visibility: "visible", opacity: 1 });
         }
+      };
 
-        if (navbarCta) {
-          tl.fromTo(
-            navbarCta,
-            { autoAlpha: 0 },
-            {
-              autoAlpha: 1,
-              ease: "none",
-              duration: 0.4,
-            },
-            0.6
-          );
-        }
-      });
+      void setupDesktopHero();
 
-      return () => ctx.revert();
+      return () => {
+        cancelled = true;
+        revealTween?.kill();
+        ctx?.revert();
+      };
     });
 
     mm.add("(max-width: 1023px)", () => {
+      gsap.set(brandLogo, {
+        clearProps: "transform,transformOrigin,opacity,visibility",
+      });
+
       if (mobileHeading) {
         gsap.fromTo(
           mobileHeading,
@@ -255,7 +334,7 @@ export function Hero() {
           ref={logoSlotRef}
           id="hero-logo-slot"
           className="hidden lg:block relative z-[2] w-[min(560px,60vw)] pointer-events-none"
-          style={{ aspectRatio: "170 / 40" }}
+          style={{ aspectRatio: "20 / 4.6" }}
           aria-hidden="true"
         />
       )}

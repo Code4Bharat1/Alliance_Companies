@@ -14,14 +14,29 @@ type LogoProps = {
  */
 export default function Logo({ size = 16, compact = false, className = "" }: LogoProps) {
   const id = useId().replace(/:/g, "");
+  const reservedWidth = compact ? "18.5em" : "20em";
+
   return (
     <div
       className={`inline-flex items-center select-none ${className}`}
-      style={{ fontSize: size, gap: "0.9em", lineHeight: 1 }}
+      style={{
+        fontSize: size,
+        gap: "0.9em",
+        lineHeight: 1,
+        width: reservedWidth,
+        minWidth: reservedWidth,
+        height: "4.6em",
+        minHeight: "4.6em",
+        flex: "none",
+      }}
       aria-label="Alliance Group of Companies, since 2011"
       role="img"
     >
-      <svg viewBox="24 2 82 74" style={{ height: "4.6em", width: "auto", flex: "none" }} aria-hidden="true">
+      <svg
+        viewBox="24 2 82 74"
+        style={{ height: "4.6em", width: "5.1em", flex: "none" }}
+        aria-hidden="true"
+      >
         <defs>
           <linearGradient id={`${id}o`} x1="0" y1="0" x2="1" y2="1">
             <stop offset="0" stopColor="#FFB400" />
@@ -60,9 +75,18 @@ export default function Logo({ size = 16, compact = false, className = "" }: Log
           flexDirection: "column",
           alignItems: "center",
           gap: "0.45em",
+          flex: "none",
         }}
       >
-        <span style={{ fontSize: "2.1em", fontWeight: 600, letterSpacing: "0.14em", lineHeight: 1 }}>
+        <span
+          style={{
+            fontSize: "2.1em",
+            fontWeight: 600,
+            letterSpacing: "0.14em",
+            lineHeight: 1,
+            whiteSpace: "nowrap",
+          }}
+        >
           ALLIANCE
         </span>
         {!compact && (
@@ -74,7 +98,16 @@ export default function Logo({ size = 16, compact = false, className = "" }: Log
               </span>
               <i style={{ flex: 1, height: 1, background: "#D8B98A" }} />
             </span>
-            <span style={{ fontSize: "0.78em", letterSpacing: "0.22em", fontWeight: 500 }}>SINCE 2011</span>
+            <span
+              style={{
+                fontSize: "0.78em",
+                letterSpacing: "0.22em",
+                fontWeight: 500,
+                whiteSpace: "nowrap",
+              }}
+            >
+              SINCE 2011
+            </span>
           </>
         )}
       </div>

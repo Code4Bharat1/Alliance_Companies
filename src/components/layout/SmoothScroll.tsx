@@ -17,7 +17,27 @@ export function SmoothScroll({ children }: SmoothScrollProps) {
       return;
     }
 
+    let cancelled = false;
     let customTickerFn: (() => void) | null = null;
+    let refreshTimer: number | null = null;
+    let pendingLateRefresh = false;
+
+    const scheduleDebouncedRefresh = () => {
+      if (cancelled) return;
+      if (window.scrollY <= 0) {
+        pendingLateRefresh = true;
+        return;
+      }
+      pendingLateRefresh = false;
+      if (refreshTimer !== null) {
+        window.clearTimeout(refreshTimer);
+      }
+      refreshTimer = window.setTimeout(() => {
+        if (!cancelled && window.scrollY > 0) {
+          ScrollTrigger.refresh();
+        }
+      }, 300);
+    };
 
     const locomotive = new LocomotiveScroll({
       lenisOptions: {
@@ -28,6 +48,9 @@ export function SmoothScroll({ children }: SmoothScrollProps) {
       },
       scrollCallback: () => {
         ScrollTrigger.update();
+        if (pendingLateRefresh && window.scrollY > 0) {
+          scheduleDebouncedRefresh();
+        }
       },
       initCustomTicker: (render) => {
         customTickerFn = render;
@@ -45,26 +68,26 @@ export function SmoothScroll({ children }: SmoothScrollProps) {
     setLocomotiveScroll(locomotive);
     locomotive.scrollTo(0, { immediate: true, force: true });
 
-    const refreshAll = () => {
-      ScrollTrigger.refresh();
+    const onLateLoad = () => {
+      if (cancelled) return;
       locomotive.resize();
+      scheduleDebouncedRefresh();
     };
 
-    window.addEventListener("load", refreshAll);
+    window.addEventListener("load", onLateLoad);
 
-    let cancelled = false;
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => {
-        if (!cancelled) refreshAll();
+        if (!cancelled) locomotive.resize();
       });
     }
 
-    const refreshTimer = window.setTimeout(refreshAll, 150);
-
     return () => {
       cancelled = true;
-      window.clearTimeout(refreshTimer);
-      window.removeEventListener("load", refreshAll);
+      if (refreshTimer !== null) {
+        window.clearTimeout(refreshTimer);
+      }
+      window.removeEventListener("load", onLateLoad);
       if (customTickerFn) {
         gsap.ticker.remove(customTickerFn);
         customTickerFn = null;

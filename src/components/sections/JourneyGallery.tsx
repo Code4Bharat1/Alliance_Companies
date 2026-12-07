@@ -7,7 +7,11 @@ import { gsap, ScrollTrigger } from "@/lib/gsap";
 import { scrollToSection } from "@/lib/scroll";
 import { SignatureStroke } from "@/components/ui/SignatureStroke";
 
-export const PIN_LENGTH = "+=350%";
+export const BASE_PIN_VH = 350;
+export const FINAL_HOLD_EXTRA_VH = 100;
+export const PIN_LENGTH = `+=${BASE_PIN_VH + FINAL_HOLD_EXTRA_VH}%`;
+export const JOURNEY_TIMELINE_SCALE =
+  BASE_PIN_VH / (BASE_PIN_VH + FINAL_HOLD_EXTRA_VH);
 export const FINAL_PANEL_GAP_U = 20;
 export const P_HORIZONTAL_END = 0.72;
 export const P_VERTICAL_END = 0.9; // 18% vertical exit segment, followed by centered hold & zoom-out split
@@ -184,10 +188,7 @@ const CONFIG = {
     startP: 0.93, // Brief centered hold 0.90..0.93, then zoom-out & split 0.93..1.00
     endP: 1.0,
     scale: 0.78,
-    pinnedEndOpacity: 0.42, // Gradually fades while zooming out & splitting (0.93..1.00)
-    postEndTrigger: "top 68%", // Finishes fading to 0 cleanly as #companies rises up into view
-    postScale: 0.88, // Extra subtle zoom-out during post-pin fade (~0.69 combined)
-    postShiftVw: 2.5, // Continues drifting left/right during post-pin fade
+    pinnedEndOpacity: 1, // Stay visible at full opacity while incoming sheet covers it
     edgeMarginVw: 3, // Matches side photo edge spacing (3vw) from both left & right edges
     photoWidthVw: 15,
     photoGapVw: 3.6, // Clean gap between zoomed-out side photos and split text columns
@@ -977,6 +978,12 @@ export function JourneyGallery() {
 
       tl.set({}, {}, 1.0);
 
+      // Wrap 350vh sequence inside masterTl + append 100vh static hold at full opacity
+      tl.duration(JOURNEY_TIMELINE_SCALE);
+      const masterTl = gsap.timeline({ defaults: { ease: "none" } });
+      masterTl.add(tl, 0);
+      masterTl.set({}, {}, 1.0);
+
       // Time-based text reveal timeline (~0.9s) for Final Panel headline/copy/button
       const finalWipeMasks = gsap.utils.toArray<HTMLElement>(
         ".final-cover-mask",
@@ -1202,6 +1209,9 @@ export function JourneyGallery() {
 
       ScrollTrigger.addEventListener("refreshInit", onRefreshInit);
 
+      const scaledProgress = (rawP: number) =>
+        Math.min(1, rawP / JOURNEY_TIMELINE_SCALE);
+
       ScrollTrigger.create({
         id: "journey-pin",
         trigger: section,
@@ -1212,9 +1222,9 @@ export function JourneyGallery() {
         scrub: true,
         anticipatePin: 1,
         invalidateOnRefresh: true,
-        animation: tl,
-        onEnter: (self) => syncProgress(self.progress, true),
-        onEnterBack: (self) => syncProgress(self.progress, true),
+        animation: masterTl,
+        onEnter: (self) => syncProgress(scaledProgress(self.progress), true),
+        onEnterBack: (self) => syncProgress(scaledProgress(self.progress), true),
         onLeave: () => {
           if (!panelTextActive) {
             panelTextActive = true;
@@ -1222,75 +1232,9 @@ export function JourneyGallery() {
           }
         },
         onLeaveBack: () => syncProgress(0, false),
-        onUpdate: (self) => syncProgress(self.progress, self.isActive),
+        onUpdate: (self) =>
+          syncProgress(scaledProgress(self.progress), self.isActive),
       });
-
-      // Post-pin fade completion: smoothly finishes fading to invisible as #companies moves up into view
-      const companiesEl = document.getElementById("companies");
-      const fadeLeftTargets = gsap.utils.toArray<HTMLElement>(
-        ".final-fade-left",
-        panelGroup
-      );
-      const fadeRightTargets = gsap.utils.toArray<HTMLElement>(
-        ".final-fade-right",
-        panelGroup
-      );
-
-      if (companiesEl && (fadeLeftTargets.length || fadeRightTargets.length)) {
-        const postFadeTl = gsap.timeline({
-          scrollTrigger: {
-            trigger: companiesEl,
-            start: "top bottom",
-            end: panelExit.postEndTrigger,
-            scrub: true,
-            invalidateOnRefresh: true,
-          },
-        });
-
-        if (fadeLeftTargets.length) {
-          gsap.set(fadeLeftTargets, {
-            autoAlpha: 1,
-            scale: 1,
-            x: 0,
-            transformOrigin: "left center",
-          });
-          postFadeTl.fromTo(
-            fadeLeftTargets,
-            { autoAlpha: 1, scale: 1, x: 0 },
-            {
-              autoAlpha: 0,
-              scale: panelExit.postScale,
-              x: () => -(window.innerWidth * panelExit.postShiftVw) / 100,
-              ease: "none",
-              immediateRender: false,
-              force3D: true,
-            },
-            0
-          );
-        }
-
-        if (fadeRightTargets.length) {
-          gsap.set(fadeRightTargets, {
-            autoAlpha: 1,
-            scale: 1,
-            x: 0,
-            transformOrigin: "right center",
-          });
-          postFadeTl.fromTo(
-            fadeRightTargets,
-            { autoAlpha: 1, scale: 1, x: 0 },
-            {
-              autoAlpha: 0,
-              scale: panelExit.postScale,
-              x: () => (window.innerWidth * panelExit.postShiftVw) / 100,
-              ease: "none",
-              immediateRender: false,
-              force3D: true,
-            },
-            0
-          );
-        }
-      }
 
       return () => {
         ScrollTrigger.removeEventListener("refreshInit", onRefreshInit);
