@@ -51,7 +51,13 @@ const CONFIG = {
     finaleVh: 50, // Final 2026 ecosystem scene hold
     exitReleaseVh: 20, // Footer entry release
     moveEase: "power2.inOut",
-    rollEase: "power2.inOut",
+    fallInDurationSec: 0.7,
+    fallInStaggerSec: 0.08,
+    fallInTiltDeg: -8,
+    fallInEase: "back.out(1.4)",
+    fallOutDurationSec: 0.4,
+    fallOutTiltDeg: 6,
+    fallOutEase: "power2.in",
     wipeDurationSec: 0.9,
     wipeReverseSec: 0.6,
     itemSwapSec: 0.6,
@@ -540,24 +546,12 @@ export function CompaniesChapters() {
     items,
     companiesMap,
     firstYearNum,
-    lastYearNum,
     firstYearStr,
     openingLabel,
     segments,
     getChapterForYear,
     totalVh,
   } = PLAN;
-
-  const totalYearSteps = Math.max(0, lastYearNum - firstYearNum);
-  const initialTensDigit = Number(firstYearStr[2] ?? "0");
-  const initialOnesDigit = Number(firstYearStr[3] ?? "0");
-  const maxOnesIndex = initialOnesDigit + totalYearSteps;
-  const onesRepeats = Math.max(2, Math.ceil((maxOnesIndex + 1) / 10));
-  const tensStripDigits = Array.from({ length: 20 }, (_, i) => DIGITS[i % 10]);
-  const onesStripDigits = Array.from(
-    { length: onesRepeats * 10 },
-    (_, i) => DIGITS[i % 10]
-  );
 
   useEffect(() => {
     const desktopMq = window.matchMedia("(min-width: 1024px)");
@@ -660,8 +654,11 @@ export function CompaniesChapters() {
       let leftCenterY = 300;
       let targetScale = 0.65;
 
-      const odoStrips = [0, 1, 2, 3].map((c) =>
-        yearDigits.querySelector<HTMLElement>(`[data-open-odo-col="${c}"]`)
+      const inDigits = [0, 1, 2, 3].map((c) =>
+        yearDigits.querySelector<HTMLElement>(`[data-digit-in="${c}"]`)
+      );
+      const outDigits = [0, 1, 2, 3].map((c) =>
+        yearDigits.querySelector<HTMLElement>(`[data-digit-out="${c}"]`)
       );
       const colWraps = [0, 1, 2, 3].map((c) =>
         yearDigits.querySelector<HTMLElement>(`[data-open-col-wrap="${c}"]`)
@@ -689,26 +686,100 @@ export function CompaniesChapters() {
       const breakImgEl = breakEl?.querySelector<HTMLElement>(".break-photo-img");
 
       const itemLinesMap = new Map<number, HTMLElement[]>();
-      const odoState = { offset: 0 };
+      let currentYearStr = firstYearStr;
 
-      const applyOdometer = (rawOffset: number) => {
-        const clamped = Math.max(0, Math.min(totalYearSteps, rawOffset));
-        const onesPos = initialOnesDigit + clamped;
-        const idxA = Math.min(totalYearSteps, Math.floor(clamped));
-        const idxB = Math.min(totalYearSteps, idxA + 1);
-        const frac = clamped - idxA;
-        const tensA = Math.floor(((firstYearNum + idxA) % 100) / 10);
-        const tensB = Math.floor(((firstYearNum + idxB) % 100) / 10);
-        const tensPos = tensA + (tensB - tensA) * frac;
+      const setColWrapsOverflow = (overflowValue: "hidden" | "visible") => {
+        colWraps.forEach((wrap) => {
+          if (wrap) wrap.style.overflow = overflowValue;
+        });
+      };
 
-        if (odoStrips[0]) gsap.set(odoStrips[0], { y: 0, force3D: true });
-        if (odoStrips[1]) gsap.set(odoStrips[1], { y: 0, force3D: true });
-        if (odoStrips[2]) {
-          gsap.set(odoStrips[2], { y: -tensPos * cellHeightPx, force3D: true });
+      const transitionFallingYear = (targetYear: number) => {
+        const nextStr = String(targetYear).padStart(4, "0");
+        if (nextStr === currentYearStr) return;
+
+        const changedCols: number[] = [];
+        for (let c = 0; c < 4; c++) {
+          if (nextStr[c] !== currentYearStr[c]) {
+            changedCols.push(c);
+          }
         }
-        if (odoStrips[3]) {
-          gsap.set(odoStrips[3], { y: -onesPos * cellHeightPx, force3D: true });
+        const prevStr = currentYearStr;
+        currentYearStr = nextStr;
+
+        setColWrapsOverflow("visible");
+
+        if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          changedCols.forEach((c) => {
+            const outEl = outDigits[c];
+            const inEl = inDigits[c];
+            if (outEl) {
+              gsap.killTweensOf(outEl);
+              outEl.textContent = "";
+              gsap.set(outEl, { opacity: 0, y: 0, rotation: 0 });
+            }
+            if (inEl) {
+              gsap.killTweensOf(inEl);
+              inEl.textContent = nextStr[c];
+              inEl.dataset.digit = nextStr[c];
+              gsap.set(inEl, { opacity: 1, y: 0, rotation: 0 });
+            }
+          });
+          return;
         }
+
+        const dropDist = Math.max(48, Math.round(cellHeightPx * 0.68));
+
+        changedCols.forEach((c, staggerIdx) => {
+          const outEl = outDigits[c];
+          const inEl = inDigits[c];
+          const delaySec = staggerIdx * CONFIG.timing.fallInStaggerSec;
+
+          if (outEl) {
+            gsap.killTweensOf(outEl);
+            outEl.textContent = prevStr[c];
+            gsap.fromTo(
+              outEl,
+              { y: 0, rotation: 0, opacity: 1 },
+              {
+                y: dropDist,
+                rotation: CONFIG.timing.fallOutTiltDeg,
+                opacity: 0,
+                duration: CONFIG.timing.fallOutDurationSec,
+                delay: delaySec,
+                ease: CONFIG.timing.fallOutEase,
+                force3D: true,
+                onComplete: () => {
+                  outEl.textContent = "";
+                  gsap.set(outEl, { y: 0, rotation: 0, opacity: 0 });
+                },
+              }
+            );
+          }
+
+          if (inEl) {
+            gsap.killTweensOf(inEl);
+            inEl.textContent = nextStr[c];
+            inEl.dataset.digit = nextStr[c];
+            gsap.fromTo(
+              inEl,
+              {
+                y: -dropDist,
+                rotation: CONFIG.timing.fallInTiltDeg,
+                opacity: 0,
+              },
+              {
+                y: 0,
+                rotation: 0,
+                opacity: 1,
+                duration: CONFIG.timing.fallInDurationSec,
+                delay: delaySec,
+                ease: CONFIG.timing.fallInEase,
+                force3D: true,
+              }
+            );
+          }
+        });
       };
 
       const applyEraCssVars = (chIdx: number) => {
@@ -795,8 +866,6 @@ export function CompaniesChapters() {
         const targetLeftWidthPx = vw * (CONFIG.opening.leftWidthVw / 100);
         targetScale = Math.min(1, targetLeftWidthPx / actualCenterWidth);
         startX = (vw - actualCenterWidth) / 2 - leftPadPx;
-
-        applyOdometer(odoState.offset);
 
         // 2. FitText on Chapter Titles + Item Headlines + Word-level line splits
         const titleEls = gsap.utils.toArray<HTMLElement>(
@@ -1064,7 +1133,10 @@ export function CompaniesChapters() {
             );
           }
         },
-        onLeaveBack: () => entranceTl.reverse(),
+        onLeaveBack: () => {
+          setColWrapsOverflow("hidden");
+          entranceTl.reverse();
+        },
       });
 
       // Initialize era background wash panels
@@ -1569,7 +1641,6 @@ export function CompaniesChapters() {
       // Build single scrubbed master timeline (<= 5 screens)
       const tl = gsap.timeline({
         defaults: { ease: "none" },
-        onUpdate: () => applyOdometer(odoState.offset),
       });
 
       const introHoldEndP = CONFIG.timing.introHoldVh / totalVh;
@@ -1637,18 +1708,6 @@ export function CompaniesChapters() {
             return;
           }
 
-          // Smooth digit roll over 14vh
-          tl.to(
-            odoState,
-            {
-              offset: seg.offsetIdx,
-              duration: durP * 0.72,
-              ease: CONFIG.timing.rollEase,
-              immediateRender: false,
-            },
-            startP
-          );
-
           if (seg.hasItem) {
             if (CONFIG.ENABLE_RAIL && railFillRef.current) {
               tl.to(
@@ -1711,24 +1770,15 @@ export function CompaniesChapters() {
       tl.set({}, {}, 1.0);
       tl.addLabel("end", 1.0);
 
-      // Dev-only odometer digit assertion after settling on each year
+      // Dev-only digit assertion after updating year numerals
       const assertVisibleOdometerYear = (expectedYear: number) => {
         if (process.env.NODE_ENV !== "development") return;
-        const chars: string[] = [];
-        for (let c = 0; c < 4; c++) {
-          const strip = odoStrips[c];
-          if (!strip) continue;
-          const yPx = Number(gsap.getProperty(strip, "y")) || 0;
-          const idx = Math.max(0, Math.round(-yPx / cellHeightPx));
-          const cells = strip.querySelectorAll<HTMLElement>("[data-odo-cell]");
-          const visible = cells[Math.min(idx, cells.length - 1)];
-          chars.push(visible?.dataset.digit ?? "?");
-        }
+        const chars = inDigits.map((el) => el?.dataset.digit ?? "?");
         const rendered = chars.join("");
         const expected = String(expectedYear);
         if (rendered !== expected) {
           console.warn(
-            `[CompaniesChapters] Odometer mismatch: rendered "${rendered}", expected "${expected}".`
+            `[CompaniesChapters] Year digit mismatch: rendered "${rendered}", expected "${expected}".`
           );
         }
       };
@@ -1745,9 +1795,16 @@ export function CompaniesChapters() {
             swapHeaderTimeBased(-1, true);
             swapYearItemTimeBased(-1, true);
             transitionEraWash(0);
+            if (Number(currentYearStr) !== firstYearNum) {
+              transitionFallingYear(firstYearNum);
+              lastAnnounced = firstYearNum;
+              setAnnouncedYear(firstYearStr);
+            }
             if (footprintEl) {
               gsap.to(footprintEl, { autoAlpha: 0, duration: 0.25 });
             }
+          } else {
+            setColWrapsOverflow("visible");
           }
         }
         if (!showStory) return;
@@ -1766,11 +1823,24 @@ export function CompaniesChapters() {
 
         // Break overlay handling
         if (activeSeg.type === "break") {
+          if (activeSeg.year !== Number(currentYearStr)) {
+            transitionFallingYear(activeSeg.year);
+            lastAnnounced = activeSeg.year;
+            setAnnouncedYear(String(activeSeg.year));
+          }
           setBreakVisible(true, false);
           return;
         }
         if (inBreak) {
           setBreakVisible(false, activeSeg.chapterIdx >= 3);
+        }
+
+        // Falling digits on year changes (scroll forward and backward)
+        if (activeSeg.year !== Number(currentYearStr)) {
+          transitionFallingYear(activeSeg.year);
+          lastAnnounced = activeSeg.year;
+          setAnnouncedYear(String(activeSeg.year));
+          assertVisibleOdometerYear(activeSeg.year);
         }
 
         // Era background wipe & header
@@ -1841,20 +1911,6 @@ export function CompaniesChapters() {
         if (activeSeg.itemIdx !== currItemIdx) {
           swapYearItemTimeBased(activeSeg.itemIdx, rev);
         }
-
-        // Verify odometer digit once roll finishes in year segments
-        if (activeSeg.type === "year") {
-          const segStart = activeSeg.startVh / totalVh;
-          const segDur = (activeSeg.endVh - activeSeg.startVh) / totalVh;
-          if (
-            progress >= segStart + segDur * 0.74 &&
-            lastAnnounced !== activeSeg.year
-          ) {
-            lastAnnounced = activeSeg.year;
-            setAnnouncedYear(String(activeSeg.year));
-            assertVisibleOdometerYear(activeSeg.year);
-          }
-        }
       };
 
       const st = ScrollTrigger.create({
@@ -1880,6 +1936,7 @@ export function CompaniesChapters() {
           if (entranceTl.progress() < 1) {
             entranceTl.progress(1);
           }
+          setColWrapsOverflow("visible");
         },
         onUpdate: (self) => syncAtProgress(self.progress),
       });
@@ -1920,14 +1977,11 @@ export function CompaniesChapters() {
     firstYearStr,
     fontsLoaded,
     getChapterForYear,
-    initialOnesDigit,
-    initialTensDigit,
     isDesktop,
     items,
     reducedMotion,
     segments,
     totalVh,
-    totalYearSteps,
   ]);
 
   // Mobile (<1024px) Era Chapters Vertical Story (no pin, no wipes, once-only reveals)
@@ -1981,12 +2035,25 @@ export function CompaniesChapters() {
 
       lockMobileOdometers();
 
-      yearCards.forEach((card) => {
-        const tensStrip = card.querySelector<HTMLElement>(
-          '[data-mob-odo-col="2"]'
+      yearCards.forEach((card, cardIdx) => {
+        const currYear = (card.dataset.cardYear ?? firstYearStr).padStart(
+          4,
+          "0"
         );
-        const onesStrip = card.querySelector<HTMLElement>(
-          '[data-mob-odo-col="3"]'
+        const prevYear =
+          cardIdx > 0
+            ? (yearCards[cardIdx - 1].dataset.cardYear ?? firstYearStr).padStart(
+                4,
+                "0"
+              )
+            : "    ";
+        const digitEls = [0, 1, 2, 3].map((c) =>
+          card.querySelector<HTMLElement>(`[data-mob-digit-in="${c}"]`)
+        );
+        const changedDigits = digitEls.filter(
+          (el, c): el is HTMLElement =>
+            Boolean(el) &&
+            (cardIdx === 0 ? c >= 2 : currYear[c] !== prevYear[c])
         );
         const stamps = gsap.utils.toArray<HTMLElement>("[data-mob-stamp]", card);
         const statEls = gsap.utils.toArray<HTMLElement>(
@@ -1994,11 +2061,8 @@ export function CompaniesChapters() {
           card
         );
 
-        const targetTens = Number(card.dataset.targetTens ?? "0");
-        const targetOnes = Number(card.dataset.targetOnes ?? "0");
-        const startTens = Math.max(0, targetTens - 1);
-        const startOnes = Math.max(0, targetOnes - 1);
-        const getH = () => Number(card.dataset.mobCellH || "50");
+        const getDropDist = () =>
+          Math.max(36, Math.round(Number(card.dataset.mobCellH || "50") * 0.68));
 
         gsap.set(card, {
           opacity: 0,
@@ -2012,12 +2076,35 @@ export function CompaniesChapters() {
             force3D: true,
           });
         }
-        if (tensStrip) {
-          gsap.set(tensStrip, { y: () => -startTens * getH(), force3D: true });
+        if (changedDigits.length) {
+          gsap.set(changedDigits, {
+            y: () => -getDropDist(),
+            rotation: CONFIG.timing.fallInTiltDeg,
+            opacity: 0,
+          });
         }
-        if (onesStrip) {
-          gsap.set(onesStrip, { y: () => -startOnes * getH(), force3D: true });
-        }
+
+        const playFallingDigits = () => {
+          if (!changedDigits.length) return;
+          gsap.fromTo(
+            changedDigits,
+            {
+              y: -getDropDist(),
+              rotation: CONFIG.timing.fallInTiltDeg,
+              opacity: 0,
+            },
+            {
+              y: 0,
+              rotation: 0,
+              opacity: 1,
+              duration: CONFIG.timing.fallInDurationSec,
+              stagger: CONFIG.timing.fallInStaggerSec,
+              ease: CONFIG.timing.fallInEase,
+              overwrite: "auto",
+              force3D: true,
+            }
+          );
+        };
 
         const tl = gsap.timeline({ paused: true });
         tl.to(
@@ -2031,30 +2118,6 @@ export function CompaniesChapters() {
           },
           0
         );
-        if (tensStrip) {
-          tl.to(
-            tensStrip,
-            {
-              y: () => -targetTens * getH(),
-              duration: CONFIG.mobile.yearRollDuration,
-              ease: CONFIG.mobile.revealEase,
-              force3D: true,
-            },
-            0.06
-          );
-        }
-        if (onesStrip) {
-          tl.to(
-            onesStrip,
-            {
-              y: () => -targetOnes * getH(),
-              duration: CONFIG.mobile.yearRollDuration,
-              ease: CONFIG.mobile.revealEase,
-              force3D: true,
-            },
-            0.08
-          );
-        }
         if (stamps.length) {
           tl.to(
             stamps,
@@ -2070,29 +2133,38 @@ export function CompaniesChapters() {
           );
         }
 
+        let hasRevealed = false;
         ScrollTrigger.create({
           trigger: card,
           start: "top 86%",
-          once: true,
           onEnter: () => {
-            tl.play();
-            statEls.forEach((statEl) => {
-              const parsed = parseNumericStat(statEl.dataset.mobStatCount ?? "");
-              if (!parsed) return;
-              const proxy = { v: 0 };
-              gsap.to(proxy, {
-                v: parsed.target,
-                duration: CONFIG.timing.statCountSec,
-                ease: "power2.out",
-                onUpdate: () => {
-                  statEl.textContent = formatStatCount(
-                    proxy.v,
-                    parsed.useCommas,
-                    parsed.suffix
-                  );
-                },
+            if (!hasRevealed) {
+              hasRevealed = true;
+              tl.play();
+              statEls.forEach((statEl) => {
+                const parsed = parseNumericStat(
+                  statEl.dataset.mobStatCount ?? ""
+                );
+                if (!parsed) return;
+                const proxy = { v: 0 };
+                gsap.to(proxy, {
+                  v: parsed.target,
+                  duration: CONFIG.timing.statCountSec,
+                  ease: "power2.out",
+                  onUpdate: () => {
+                    statEl.textContent = formatStatCount(
+                      proxy.v,
+                      parsed.useCommas,
+                      parsed.suffix
+                    );
+                  },
+                });
               });
-            });
+            }
+            playFallingDigits();
+          },
+          onEnterBack: () => {
+            playFallingDigits();
           },
         });
       });
@@ -2112,7 +2184,7 @@ export function CompaniesChapters() {
     });
 
     return () => mm.revert();
-  }, [fontsLoaded, isDesktop, reducedMotion]);
+  }, [firstYearStr, fontsLoaded, isDesktop, reducedMotion]);
 
   const handleRailTickClick = (itemIdx: number) => {
     const st = pinStRef.current;
@@ -2204,8 +2276,7 @@ export function CompaniesChapters() {
               <div className="relative z-10 space-y-10">
                 {chapterItems.map((item, yIdx) => {
                   const yrNum = parseFourDigitYear(item.year) ?? 2011;
-                  const tensDigit = Math.floor((yrNum % 100) / 10);
-                  const onesDigit = yrNum % 10;
+                  const yrStr = String(yrNum).padStart(4, "0");
                   const comp =
                     item.type === "launch" && item.companyKey
                       ? companiesMap.get(item.companyKey)
@@ -2215,14 +2286,13 @@ export function CompaniesChapters() {
                     <article
                       key={`${item.year}-${yIdx}`}
                       data-mobile-year-card
-                      data-target-tens={tensDigit}
-                      data-target-ones={onesDigit}
+                      data-card-year={yrStr}
                       className={`md:grid md:grid-cols-12 md:gap-8 md:items-start space-y-4 md:space-y-0 ${
                         yIdx > 0 ? "pt-6 border-t border-current/10" : ""
                       }`}
                     >
                       <div className="md:col-span-5">
-                        {/* Outlined "20" + Solid rolling last two digits */}
+                        {/* Outlined "20" + Solid falling last two digits */}
                         {reducedMotion ? (
                           <p
                             className="font-extrabold tracking-[-0.02em] leading-none"
@@ -2253,61 +2323,41 @@ export function CompaniesChapters() {
                               lineHeight: 1,
                             }}
                           >
-                          {[0, 1].map((cIdx) => (
-                            <span
-                              key={cIdx}
-                              data-mob-odo-cell
-                              className="inline-flex items-center leading-none"
-                              style={{
-                                WebkitTextStroke: `2px ${pal.outline}`,
-                                color: "transparent",
-                              }}
-                            >
-                              {item.year[cIdx]}
-                            </span>
-                          ))}
-                          <span
-                            data-mob-col-wrap
-                            className="relative overflow-hidden inline-block"
-                            style={{ color: pal.accent }}
-                          >
-                            <span
-                              data-mob-odo-col="2"
-                              className="flex flex-col will-change-transform"
-                            >
-                              {DIGITS.map((d) => (
+                            {[0, 1, 2, 3].map((cIdx) => {
+                              const digitChar = yrStr[cIdx] ?? "0";
+                              const isOutline = cIdx < 2;
+                              return (
                                 <span
-                                  key={d}
-                                  data-mob-odo-cell
-                                  className="flex items-center leading-none"
+                                  key={cIdx}
+                                  data-mob-col-wrap
+                                  className="relative overflow-visible inline-flex items-center justify-center"
+                                  style={
+                                    isOutline
+                                      ? {
+                                          WebkitTextStroke: `2px ${pal.outline}`,
+                                          color: "transparent",
+                                        }
+                                      : { color: pal.accent }
+                                  }
                                 >
-                                  {d}
+                                  <span
+                                    data-mob-odo-cell
+                                    aria-hidden="true"
+                                    className="invisible pointer-events-none select-none flex items-center justify-center leading-none"
+                                  >
+                                    {digitChar}
+                                  </span>
+                                  <span
+                                    data-mob-digit-in={cIdx}
+                                    className="absolute inset-0 flex items-center justify-center leading-none"
+                                  >
+                                    {digitChar}
+                                  </span>
                                 </span>
-                              ))}
-                            </span>
-                          </span>
-                          <span
-                            data-mob-col-wrap
-                            className="relative overflow-hidden inline-block"
-                            style={{ color: pal.accent }}
-                          >
-                            <span
-                              data-mob-odo-col="3"
-                              className="flex flex-col will-change-transform"
-                            >
-                              {DIGITS.map((d) => (
-                                <span
-                                  key={d}
-                                  data-mob-odo-cell
-                                  className="flex items-center leading-none"
-                                >
-                                  {d}
-                                </span>
-                              ))}
-                            </span>
-                          </span>
-                        </div>
-                      )}
+                              );
+                            })}
+                          </div>
+                        )}
                       </div>
 
                       <div className="md:col-span-7 space-y-3">
@@ -2458,7 +2508,8 @@ export function CompaniesChapters() {
                                 rel="noopener noreferrer"
                                 className="rounded-xl bg-white p-3.5 flex items-center justify-between gap-2 shadow-sm text-[#0B1F3A]"
                                 style={{
-                                  borderBottom: `3px solid ${siteContent.themes[c.themeKey].accent}`,
+                                  borderBottom: "none",
+                                  paddingBottom: "17px",
                                 }}
                               >
                                 <div className="relative h-9 w-full">
@@ -2660,7 +2711,8 @@ export function CompaniesChapters() {
                                   rel="noopener noreferrer"
                                   className="rounded-xl bg-white p-4 flex items-center justify-between text-[#0B1F3A]"
                                   style={{
-                                    borderBottom: `3px solid ${siteContent.themes[c.themeKey].accent}`,
+                                    borderBottom: "none",
+                                    paddingBottom: "19px",
                                   }}
                                 >
                                   <div className="relative h-9 w-[160px]">
@@ -3089,7 +3141,8 @@ export function CompaniesChapters() {
                                 aria-label={`${c.name} — ${siteContent.companiesSection.visitLabel}`}
                                 className="eco-logo-tile group rounded-xl bg-white p-3.5 flex items-center justify-between gap-2 shadow-sm text-[#0B1F3A] transition-transform duration-200 hover:-translate-y-0.5"
                                 style={{
-                                  borderBottom: `3px solid ${siteContent.themes[c.themeKey].accent}`,
+                                  borderBottom: "none",
+                                  paddingBottom: "17px",
                                 }}
                               >
                                 <div className="relative h-9 w-full max-w-[155px]">
@@ -3198,86 +3251,58 @@ export function CompaniesChapters() {
                 marginBlock: CONFIG.opening.trimMarginBlockEm,
               }}
             >
-              {/* Col 0 & Col 1 ("20"): static OUTLINED digits */}
-              {[0, 1].map((colIdx) => {
+              {/* 4 digit columns: Cols 0–1 outlined, Cols 2–3 solid accent (all animate via diff) */}
+              {[0, 1, 2, 3].map((colIdx) => {
                 const digitChar = firstYearStr[colIdx] ?? "0";
+                const isOutline = colIdx < 2;
                 return (
                   <div
                     key={colIdx}
                     data-open-col-wrap={colIdx}
                     className="relative overflow-hidden"
-                    style={{
-                      WebkitTextStroke: `${CONFIG.opening.outlineStrokePx}px var(--era-outline)`,
-                      color: "transparent",
-                    }}
+                    style={
+                      isOutline
+                        ? {
+                            WebkitTextStroke: `${CONFIG.opening.outlineStrokePx}px var(--era-outline)`,
+                            color: "transparent",
+                          }
+                        : { color: "var(--era-accent)" }
+                    }
                   >
-                    <div className="open-odo-enter will-change-transform">
-                      <div
-                        data-open-odo-col={colIdx}
-                        className="flex flex-col will-change-transform"
+                    <div className="open-odo-enter relative flex flex-col">
+                      <span
+                        data-odo-cell
+                        aria-hidden="true"
+                        className="invisible pointer-events-none select-none flex items-center justify-center leading-none"
                       >
+                        {isOutline ? digitChar : "0"}
+                      </span>
+                      {!isOutline && (
                         <span
-                          data-digit={digitChar}
-                          data-odo-cell
-                          className="flex items-center justify-center leading-none"
+                          aria-hidden="true"
+                          className="invisible pointer-events-none select-none flex flex-col h-0 overflow-hidden leading-none"
                         >
-                          {digitChar}
+                          {DIGITS.map((d) => (
+                            <span key={d}>{d}</span>
+                          ))}
                         </span>
-                      </div>
+                      )}
+                      <span
+                        data-digit-out={colIdx}
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 flex items-center justify-center leading-none opacity-0"
+                      />
+                      <span
+                        data-digit-in={colIdx}
+                        data-digit={digitChar}
+                        className="absolute inset-0 flex items-center justify-center leading-none"
+                      >
+                        {digitChar}
+                      </span>
                     </div>
                   </div>
                 );
               })}
-
-              {/* Col 2 (tens): solid theme accent */}
-              <div
-                data-open-col-wrap={2}
-                className="relative overflow-hidden"
-                style={{ color: "var(--era-accent)" }}
-              >
-                <div className="open-odo-enter will-change-transform">
-                  <div
-                    data-open-odo-col={2}
-                    className="flex flex-col will-change-transform"
-                  >
-                    {tensStripDigits.map((digitChar, idx) => (
-                      <span
-                        key={idx}
-                        data-digit={digitChar}
-                        data-odo-cell
-                        className="flex items-center justify-center leading-none"
-                      >
-                        {digitChar}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              {/* Col 3 (ones): solid theme accent */}
-              <div
-                data-open-col-wrap={3}
-                className="relative overflow-hidden"
-                style={{ color: "var(--era-accent)" }}
-              >
-                <div className="open-odo-enter will-change-transform">
-                  <div
-                    data-open-odo-col={3}
-                    className="flex flex-col will-change-transform"
-                  >
-                    {onesStripDigits.map((digitChar, idx) => (
-                      <span
-                        key={idx}
-                        data-digit={digitChar}
-                        data-odo-cell
-                        className="flex items-center justify-center leading-none"
-                      >
-                        {digitChar}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
             </div>
           </div>
 
