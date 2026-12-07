@@ -461,7 +461,6 @@ export function CompaniesChapters() {
   const rightSlotRef = useRef<HTMLDivElement | null>(null);
   const rightHeadersRef = useRef<HTMLDivElement | null>(null);
   const rightItemsRef = useRef<HTMLDivElement | null>(null);
-  const eraLabelRef = useRef<HTMLDivElement | null>(null);
   const footprintRef = useRef<HTMLDivElement | null>(null);
   const footprintFillRef = useRef<HTMLDivElement | null>(null);
   const marqueeRef = useRef<HTMLDivElement | null>(null);
@@ -480,7 +479,6 @@ export function CompaniesChapters() {
   const [fontsLoaded, setFontsLoaded] = useState(false);
   const [announcedYear, setAnnouncedYear] = useState<string>(PLAN.firstYearStr);
   const [activeRailItemIdx, setActiveRailItemIdx] = useState<number>(0);
-  const [activeChapterIdx, setActiveChapterIdx] = useState<number>(0);
   const [activeFootprintYear, setActiveFootprintYear] = useState<number>(
     PLAN.firstYearNum
   );
@@ -861,10 +859,8 @@ export function CompaniesChapters() {
         force3D: true,
       });
 
-      const eraLabelEl = eraLabelRef.current;
       const footprintEl = footprintRef.current;
       const marqueeEl = marqueeRef.current;
-      if (eraLabelEl) gsap.set(eraLabelEl, { autoAlpha: 0 });
       if (footprintEl) gsap.set(footprintEl, { autoAlpha: 0 });
       if (marqueeEl) gsap.set(marqueeEl, { autoAlpha: 0 });
 
@@ -1082,7 +1078,6 @@ export function CompaniesChapters() {
         if (currChapterIdx === newChIdx) return;
         const oldIdx = currChapterIdx;
         currChapterIdx = newChIdx;
-        setActiveChapterIdx(newChIdx);
 
         if (oldIdx >= 0) {
           const oldEl = rightHeaders.querySelector<HTMLElement>(
@@ -1751,15 +1746,6 @@ export function CompaniesChapters() {
         },
         introHoldEndP
       );
-
-      // Show left era label right as moveLeft lands
-      if (eraLabelEl) {
-        tl.to(
-          eraLabelEl,
-          { autoAlpha: 1, duration: 0.02, ease: "none" },
-          introTotalEndP - 0.02
-        );
-      }
 
       // Subtle scrubbed contour parallax across the pinned sequence
       if (topoLayers.length) {
@@ -2784,7 +2770,6 @@ export function CompaniesChapters() {
   const railBottomInset = CONFIG.ENABLE_RAIL
     ? CONFIG.rail.heightPx + CONFIG.rail.bottomGapPx
     : 20;
-  const activeChapterObj = chapters[activeChapterIdx] ?? chapters[0];
   const marqueeBadges = chapters[2]?.marqueeBadges ?? [];
 
   // Group rail items into era segments for colouring the 7 rail segments
@@ -2918,16 +2903,6 @@ export function CompaniesChapters() {
                 </p>
               </div>
             </div>
-          </div>
-
-          {/* Vertical Rotated Era Label on Far Left Edge */}
-          <div
-            ref={eraLabelRef}
-            className="pointer-events-none absolute left-[1.1vw] top-1/2 -translate-y-1/2 -rotate-90 origin-center z-20 whitespace-nowrap text-[12px] font-semibold uppercase tracking-[0.2em]"
-            style={{ color: "var(--era-accent-text)", opacity: 0 }}
-          >
-            {activeChapterObj.label} ·{" "}
-            {getChapterYearSpanLabel(activeChapterObj)}
           </div>
 
           {/* Main 12-Column Scene Grid (above bottom rail & marquee lane) */}
