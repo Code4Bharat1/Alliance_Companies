@@ -1,6 +1,9 @@
 @import "tailwindcss";
 
 :root {
+  /* Fixed header height CSS variable (56px mobile, 64px >= 768px) */
+  --header-h: 56px;
+
   /* Core brand palette */
   --color-bg: #ffffff;
   --color-surface: #ffffff;
@@ -56,6 +59,12 @@
   /* Semantic tokens */
   --background: var(--color-bg);
   --foreground: var(--color-navy);
+}
+
+@media (min-width: 768px) {
+  :root {
+    --header-h: 64px;
+  }
 }
 
 @theme inline {

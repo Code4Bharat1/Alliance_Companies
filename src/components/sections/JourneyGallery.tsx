@@ -238,6 +238,27 @@ const SIGNATURE_COLORS = [
   "var(--color-green)",
 ];
 
+const MOBILE_TIMELINE_ACCENTS = [
+  {
+    color: "var(--color-orange)",
+    pillBg: "linear-gradient(135deg, #FF9E00 0%, #F28C28 100%)",
+    pillShadow: "0 4px 14px -3px rgba(242, 140, 40, 0.48)",
+    dotHalo: "rgba(242, 140, 40, 0.22)",
+  },
+  {
+    color: "var(--color-blue)",
+    pillBg: "linear-gradient(135deg, #2D8CFF 0%, #1E6FD9 100%)",
+    pillShadow: "0 4px 14px -3px rgba(30, 111, 217, 0.44)",
+    dotHalo: "rgba(30, 111, 217, 0.22)",
+  },
+  {
+    color: "var(--color-green)",
+    pillBg: "linear-gradient(135deg, #409C35 0%, #2D8A4E 100%)",
+    pillShadow: "0 4px 14px -3px rgba(59, 165, 93, 0.44)",
+    dotHalo: "rgba(59, 165, 93, 0.22)",
+  },
+] as const;
+
 function computeUnit(stageHeight: number): number {
   const vwUnit = window.innerWidth / 100;
   const vhUnit =
@@ -566,6 +587,7 @@ export function JourneyGallery() {
   const panelGroupRef = useRef<HTMLDivElement | null>(null);
   const mobileStackRef = useRef<HTMLDivElement | null>(null);
   const mobileFinalRef = useRef<HTMLDivElement | null>(null);
+  const phoneTimelineFinalRef = useRef<HTMLDivElement | null>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
 
   useEffect(() => {
@@ -1242,8 +1264,8 @@ export function JourneyGallery() {
       };
     });
 
-    // MOBILE / TABLET (<1024px): once-only vertical card reveals + highlighter wipes + 1s Final Panel wipe
-    mm.add("(max-width: 1023px)", () => {
+    // TABLET (768px–1023px): unchanged vertical card reveals + highlighter wipes + Final Panel wipe
+    mm.add("(min-width: 768px) and (max-width: 1023px)", () => {
       const mobileStack = mobileStackRef.current;
       if (!mobileStack) return;
 
@@ -1517,6 +1539,121 @@ export function JourneyGallery() {
         return () => {
           mobileFinalTl.kill();
         };
+      }
+    });
+
+    // MOBILE (<768px): Flexbox timeline spine + glowing year pills + elevated white cards
+    mm.add("(max-width: 767px)", () => {
+      const mobileStack = mobileStackRef.current;
+      if (!mobileStack) return;
+
+      const phoneIntros = gsap.utils.toArray<HTMLElement>(
+        ".phone-journey-intro",
+        mobileStack
+      );
+      if (phoneIntros.length) {
+        gsap.set(phoneIntros, { opacity: 0, y: 18 });
+        const playIntro = () => {
+          gsap.to(phoneIntros, {
+            opacity: 1,
+            y: 0,
+            duration: 0.55,
+            stagger: 0.06,
+            ease: "power3.out",
+            clearProps: "transform",
+          });
+        };
+        ScrollTrigger.create({
+          trigger: phoneIntros[0],
+          start: "top 88%",
+          once: true,
+          invalidateOnRefresh: true,
+          onEnter: playIntro,
+          onRefresh: (self) => {
+            if (self.progress > 0 || self.isActive) playIntro();
+          },
+        });
+      }
+
+      const timelineItems = gsap.utils.toArray<HTMLElement>(
+        ".phone-timeline-item",
+        mobileStack
+      );
+      timelineItems.forEach((itemEl) => {
+        const parallaxEl = itemEl.querySelector<HTMLElement>(
+          ".phone-card-parallax"
+        );
+        gsap.set(itemEl, {
+          opacity: 0,
+          y: 22,
+          scale: 0.97,
+          transformOrigin: "center bottom",
+          force3D: true,
+        });
+
+        const itemTl = gsap.timeline({ paused: true });
+        itemTl.to(itemEl, {
+          opacity: 1,
+          y: 0,
+          scale: 1,
+          duration: 0.55,
+          ease: "power3.out",
+          clearProps: "transform",
+        });
+
+        ScrollTrigger.create({
+          trigger: itemEl,
+          start: "top 86%",
+          once: true,
+          invalidateOnRefresh: true,
+          onEnter: () => itemTl.play(),
+          onRefresh: (self) => {
+            if (self.progress > 0 || self.isActive) itemTl.play();
+          },
+        });
+
+        if (parallaxEl) {
+          gsap.fromTo(
+            parallaxEl,
+            { y: 16 },
+            {
+              y: -16,
+              ease: "none",
+              force3D: true,
+              scrollTrigger: {
+                trigger: itemEl,
+                start: "top bottom",
+                end: "bottom top",
+                scrub: true,
+                invalidateOnRefresh: true,
+              },
+            }
+          );
+        }
+      });
+
+      const phoneFinal = phoneTimelineFinalRef.current;
+      if (phoneFinal) {
+        gsap.set(phoneFinal, { opacity: 0, y: 24, force3D: true });
+        const playFinal = () => {
+          gsap.to(phoneFinal, {
+            opacity: 1,
+            y: 0,
+            duration: 0.6,
+            ease: "power3.out",
+            clearProps: "transform",
+          });
+        };
+        ScrollTrigger.create({
+          trigger: phoneFinal,
+          start: "top 86%",
+          once: true,
+          invalidateOnRefresh: true,
+          onEnter: playFinal,
+          onRefresh: (self) => {
+            if (self.progress > 0 || self.isActive) playFinal();
+          },
+        });
       }
     });
 
@@ -1879,12 +2016,218 @@ export function JourneyGallery() {
         </div>
       )}
 
-      {/* MOBILE / TABLET (<1024px) OR prefers-reduced-motion: Simple Vertical Card Stack */}
+      {/* MOBILE (<768px) Flexbox Timeline + TABLET (768px–1023px) / REDUCED MOTION */}
       <div
         ref={mobileStackRef}
         className={reducedMotion ? "block" : "lg:hidden"}
       >
-        <div className="mx-auto max-w-7xl py-16 sm:py-24 px-6 sm:px-10">
+        {/* MOBILE (<768px) ONLY: Vertical Flexbox Timeline */}
+        <div className="block md:hidden mx-auto max-w-xl py-12 px-4 sm:px-6">
+          <div className="text-center space-y-3">
+            <p className="phone-journey-intro text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-blue)]">
+              {siteContent.journey.eyebrow}
+            </p>
+            <h2 className="phone-journey-intro text-3xl font-bold tracking-tight text-[var(--color-navy)] leading-[1.08]">
+              {siteContent.journey.title}
+            </h2>
+            <p className="phone-journey-intro mx-auto max-w-md text-sm text-[var(--color-navy-muted)] leading-relaxed">
+              {siteContent.journey.subtitle}
+            </p>
+
+            {/* Centered divider hairline with circular down-chevron badge */}
+            <div className="phone-journey-intro relative flex items-center justify-center pt-3">
+              <div className="h-[1px] w-full max-w-[210px] bg-[var(--color-border)]" />
+              <span
+                aria-hidden="true"
+                className="absolute inline-flex h-7 w-7 items-center justify-center rounded-full border border-[var(--color-border)] bg-white text-[var(--color-orange)] shadow-sm"
+              >
+                <svg viewBox="0 0 16 16" fill="none" className="h-3.5 w-3.5">
+                  <path
+                    d="M4.5 6.5L8 10L11.5 6.5"
+                    stroke="currentColor"
+                    strokeWidth="1.75"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </span>
+            </div>
+          </div>
+
+          {/* Vertical Flexbox Spine + Milestone Cards */}
+          <div className="relative mt-10 flex flex-col gap-7">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute left-[13px] top-3 bottom-4 w-[2px] rounded-full bg-[var(--color-navy)]/12"
+            />
+
+            {siteContent.journey.items.slice(0, 8).map((item, idx) => {
+              const accent =
+                MOBILE_TIMELINE_ACCENTS[idx % MOBILE_TIMELINE_ACCENTS.length];
+
+              return (
+                <article
+                  key={item.id}
+                  className="phone-timeline-item relative flex items-start gap-3.5"
+                >
+                  {/* Timeline spine dot node */}
+                  <div className="shrink-0 w-7 flex justify-center pt-1.5">
+                    <span
+                      aria-hidden="true"
+                      className="relative z-10 block h-3.5 w-3.5 rounded-full border-[2.5px] border-white"
+                      style={{
+                        backgroundColor: accent.color,
+                        boxShadow: `0 0 0 4px ${accent.dotHalo}`,
+                      }}
+                    />
+                  </div>
+
+                  {/* Milestone pill header + elevated white Flexbox card */}
+                  <div className="flex-1 min-w-0 flex flex-col gap-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className="inline-flex items-center rounded-full px-3.5 py-1 text-xs font-bold tracking-[0.06em] text-white"
+                        style={{
+                          background: accent.pillBg,
+                          boxShadow: accent.pillShadow,
+                        }}
+                      >
+                        {item.year}
+                      </span>
+                      <h3 className="text-[15px] font-bold tracking-tight text-[var(--color-navy)] leading-snug">
+                        {item.milestone}
+                      </h3>
+                    </div>
+
+                    <figure className="flex flex-col gap-3 rounded-2xl border border-[var(--color-border)] bg-white p-3.5 shadow-[0_10px_28px_-10px_rgba(11,31,58,0.12)]">
+                      <div className="relative w-full aspect-[16/10] overflow-hidden rounded-xl bg-[var(--color-gallery-bg)]">
+                        <div className="phone-card-parallax relative w-full h-[calc(100%+32px)] -top-[16px]">
+                          <Image
+                            src={item.image}
+                            alt={item.alt}
+                            fill
+                            loading="lazy"
+                            sizes="(max-width: 767px) 84vw"
+                            className="object-cover"
+                          />
+                        </div>
+                      </div>
+
+                      <figcaption className="flex flex-col gap-2">
+                        <blockquote className="font-serif italic text-[17px] text-[var(--color-navy-muted)] leading-snug">
+                          “{item.quote}”
+                        </blockquote>
+                        <SignatureStroke
+                          variant="mini"
+                          color={accent.color}
+                          animateOnMount={!reducedMotion}
+                        />
+                      </figcaption>
+                    </figure>
+                  </div>
+                </article>
+              );
+            })}
+
+            {/* Culminating Mobile Timeline Node ("Today — Four ventures, one shared standard") */}
+            <div
+              ref={phoneTimelineFinalRef}
+              className="phone-timeline-final relative flex items-start gap-3.5"
+            >
+              <div className="shrink-0 w-7 flex justify-center pt-1.5">
+                <span
+                  aria-hidden="true"
+                  className="relative z-10 block h-3.5 w-3.5 rounded-full border-[2.5px] border-white"
+                  style={{
+                    backgroundColor: MOBILE_TIMELINE_ACCENTS[0].color,
+                    boxShadow: `0 0 0 4px ${MOBILE_TIMELINE_ACCENTS[0].dotHalo}`,
+                  }}
+                />
+              </div>
+
+              <div className="flex-1 min-w-0 flex flex-col gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className="inline-flex items-center rounded-full px-3.5 py-1 text-xs font-bold uppercase tracking-[0.08em] text-white"
+                    style={{
+                      background: MOBILE_TIMELINE_ACCENTS[0].pillBg,
+                      boxShadow: MOBILE_TIMELINE_ACCENTS[0].pillShadow,
+                    }}
+                  >
+                    {itemFinal.year}
+                  </span>
+                </div>
+
+                <div className="flex flex-col gap-3.5 rounded-2xl border border-[var(--color-border)] bg-white p-4 shadow-[0_12px_32px_-12px_rgba(11,31,58,0.14)]">
+                  <h3 className="text-2xl font-extrabold tracking-tight text-[var(--color-navy)] leading-[1.08]">
+                    {finalHeadlineWords.map((word, idx) => {
+                      const isAccent = idx === finalHeadlineWords.length - 1;
+                      return (
+                        <span
+                          key={`${word}-${idx}`}
+                          className="inline-block mr-[0.22em]"
+                        >
+                          <span
+                            className={
+                              isAccent
+                                ? "font-serif italic font-normal text-[var(--color-orange)]"
+                                : ""
+                            }
+                          >
+                            {word}
+                          </span>
+                        </span>
+                      );
+                    })}
+                  </h3>
+
+                  <div className="flex flex-col gap-1.5 text-sm text-[var(--color-navy-muted)] leading-relaxed">
+                    {finalDescLines.map((line, idx) => (
+                      <p key={idx}>{line}</p>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-gallery-bg)]">
+                      <Image
+                        src={siteContent.journey.items[0].image}
+                        alt={siteContent.journey.items[0].alt}
+                        fill
+                        loading="lazy"
+                        sizes="42vw"
+                        className="object-cover"
+                      />
+                    </div>
+                    <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-gallery-bg)]">
+                      <Image
+                        src={item2024.image}
+                        alt={item2024.alt}
+                        fill
+                        loading="lazy"
+                        sizes="42vw"
+                        className="object-cover"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-0.5">
+                    <button
+                      type="button"
+                      onClick={() => scrollToSection("#companies")}
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--color-navy)] px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-200 hover:bg-[var(--color-orange)] cursor-pointer"
+                    >
+                      <span>{siteContent.nav.ctaLabel}</span>
+                      <span aria-hidden="true">↓</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* TABLET (768px–1023px) & REDUCED MOTION FALLBACK (unchanged) */}
+        <div className="hidden md:block mx-auto max-w-7xl py-16 sm:py-24 px-6 sm:px-10">
           <div className="max-w-3xl mb-14 sm:mb-16 space-y-4">
             <p className="mobile-journey-intro text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-blue)]">
               {siteContent.journey.eyebrow}

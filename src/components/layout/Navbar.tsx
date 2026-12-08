@@ -50,7 +50,7 @@ export function Navbar() {
         {/* Navbar frosted glassmorphism backdrop & specular border (sits below logo and controls) */}
         <div
           id="navbar-backdrop"
-          className={`absolute inset-0 z-0 bg-white/65 backdrop-blur-xl backdrop-saturate-150 border-b border-white/50 shadow-[0_8px_30px_rgba(11,29,58,0.06),inset_0_1px_0_rgba(255,255,255,0.75)] supports-[backdrop-filter]:bg-white/62 ${
+          className={`absolute inset-0 z-0 bg-white/95 backdrop-blur-xl backdrop-saturate-150 border-b border-white/60 shadow-[0_8px_30px_rgba(11,29,58,0.06),inset_0_1px_0_rgba(255,255,255,0.85)] supports-[backdrop-filter]:bg-white/88 lg:bg-white/65 lg:border-white/50 lg:supports-[backdrop-filter]:bg-white/62 ${
             isPinnedHeroMode ? "opacity-0" : "opacity-100"
           }`}
           aria-hidden="true"
@@ -114,7 +114,7 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => handleNavClick("#companies")}
-              className="inline-flex min-h-[44px] lg:min-h-0 lg:h-10 items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-full bg-[var(--color-navy)] px-3.5 sm:px-4 text-xs sm:text-sm font-semibold text-white transition-colors duration-200 hover:bg-[var(--color-orange)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-blue)]"
+              className="relative inline-flex h-9 sm:h-10 items-center justify-center gap-2 whitespace-nowrap shrink-0 rounded-full bg-[var(--color-navy)] px-3.5 sm:px-4 text-xs sm:text-sm font-semibold text-white transition-colors duration-200 hover:bg-[var(--color-orange)] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--color-blue)] after:content-[''] after:absolute after:-inset-y-1 after:inset-x-0 lg:after:hidden"
             >
               <span>{siteContent.nav.ctaLabel}</span>
             </button>

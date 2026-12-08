@@ -66,7 +66,7 @@ export function Statement() {
     <section
       id="statement"
       aria-labelledby="statement-heading"
-      className="relative z-20 bg-transparent pt-20 sm:pt-24 md:pt-[88px] pb-[10vh] px-6 sm:px-10"
+      className="relative z-20 bg-transparent pt-24 sm:pt-24 md:pt-[88px] pb-[10vh] px-6 sm:px-10"
     >
       <div className="mx-auto max-w-5xl text-center flex flex-col items-center gap-8 sm:gap-10">
         {/* Since 2011 laurel badge */}

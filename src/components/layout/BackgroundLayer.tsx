@@ -121,12 +121,8 @@ export function BackgroundLayer() {
     const bindInstantSectionSwitches = () => {
       if (!BG_CONFIG.enableTween) return;
       bindInstantSwitch("#journey", stops.cream, stops.white, "top 60%");
-      bindInstantSwitch("#companies", stops.blue, stops.cream, "top 60%");
-      // By position, not company id, so renaming/reordering companies can't break it
-      bindInstantSwitch("#companies-stage > article:nth-child(2)", stops.orange, stops.blue);
-      bindInstantSwitch("#companies-stage > article:nth-child(3)", stops.green, stops.orange);
-      bindInstantSwitch("#companies-stage > article:nth-child(4)", stops.blue, stops.green);
-      bindInstantSwitch("footer", stops.white, stops.blue, "top 75%");
+      bindInstantSwitch("#companies", stops.cream, stops.cream, "top 60%");
+      bindInstantSwitch("footer", stops.white, stops.cream, "top 75%");
     };
 
     if (prefersReducedMotion()) {
@@ -386,23 +382,7 @@ export function BackgroundLayer() {
       };
 
       bindMobileScrub("#journey", stops.white, stops.cream, "top 80%", "top 30%");
-      bindMobileScrub("#companies", stops.cream, stops.blue, "top 80%", "top 30%");
-      bindMobileScrub(
-        "#companies-stage > article:nth-child(2)",
-        stops.blue,
-        stops.orange
-      );
-      bindMobileScrub(
-        "#companies-stage > article:nth-child(3)",
-        stops.orange,
-        stops.green
-      );
-      bindMobileScrub(
-        "#companies-stage > article:nth-child(4)",
-        stops.green,
-        stops.blue
-      );
-      bindMobileScrub("footer", stops.blue, stops.white, "top 85%", "top 40%");
+      bindMobileScrub("footer", stops.cream, stops.white, "top 85%", "top 40%");
     });
 
     const refreshId = window.requestAnimationFrame(() => {
