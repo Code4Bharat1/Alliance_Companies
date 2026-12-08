@@ -5,6 +5,10 @@ import { siteContent } from "@/data/content";
 import { gsap, ScrollTrigger, prefersReducedMotion } from "@/lib/gsap";
 import { CompanyCard } from "@/components/ui/CompanyCard";
 import { CompaniesChapters } from "@/components/sections/CompaniesChapters";
+import {
+  MilestoneHeading,
+  MilestoneSubtitle,
+} from "@/components/ui/MilestoneHeading";
 
 export function CompaniesStack() {
   const sectionRef = useRef<HTMLElement | null>(null);
@@ -102,10 +106,10 @@ export function CompaniesStack() {
             {siteContent.companiesSection.eyebrow}
           </p>
           <h2 className="companies-mobile-intro text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[var(--color-navy)] leading-[1.05]">
-            {siteContent.companiesSection.title}
+            <MilestoneHeading />
           </h2>
           <p className="companies-mobile-intro text-base sm:text-lg text-[var(--color-navy-muted)] leading-relaxed">
-            {siteContent.companiesSection.subtitle}
+            <MilestoneSubtitle />
           </p>
         </div>
       </div>
