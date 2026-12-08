@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Barlow_Condensed, Instrument_Serif, Montserrat } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
@@ -43,9 +43,21 @@ const barlowCondensed = Barlow_Condensed({
   adjustFontFallback: true,
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
 export const metadata: Metadata = {
   title: siteContent.meta.title,
   description: siteContent.meta.description,
+  formatDetection: {
+    telephone: false,
+    date: false,
+    address: false,
+    email: false,
+  },
 };
 
 export default function RootLayout({
@@ -56,9 +68,13 @@ export default function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${satoshi.variable} ${instrumentSerif.variable} ${montserrat.variable} ${barlowCondensed.variable}`}
     >
-      <body className="min-h-screen supports-[min-height:100svh]:min-h-[100svh] text-[var(--color-navy)] font-sans antialiased">
+      <body
+        suppressHydrationWarning
+        className="min-h-screen supports-[min-height:100svh]:min-h-[100svh] text-[var(--color-navy)] font-sans antialiased"
+      >
         <ScrollReset />
         {children}
       </body>

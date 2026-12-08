@@ -107,7 +107,7 @@ export function Navbar() {
           <nav
             id="navbar-cta"
             aria-label={siteContent.footer.navLabel}
-            className={`flex items-center gap-3 shrink-0 pointer-events-auto ${
+            className={`flex items-center gap-2 sm:gap-3 shrink-0 pointer-events-auto ${
               isPinnedHeroMode ? "opacity-0 invisible" : "opacity-100"
             }`}
           >

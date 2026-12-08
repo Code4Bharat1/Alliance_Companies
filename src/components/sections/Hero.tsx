@@ -271,7 +271,7 @@ export function Hero() {
       id="hero"
       ref={sectionRef}
       aria-label={siteContent.hero.ariaLabel}
-      className="relative z-10 flex h-screen supports-[height:100svh]:h-[100svh] w-full flex-col items-center justify-center gap-[clamp(1.2rem,4.5vh,3.5rem)] lg:gap-[clamp(1.5rem,5vh,3.5rem)] overflow-hidden bg-transparent pb-6 sm:pb-10 lg:pb-12"
+      className="relative z-10 flex h-screen supports-[height:100svh]:h-[100svh] w-full flex-col items-center justify-center gap-[clamp(1.2rem,4.5vh,3.5rem)] md:gap-[clamp(1.25rem,2.6vw,3rem)] overflow-hidden bg-transparent pb-6 sm:pb-10 lg:pb-12"
     >
       {/* Hero-only symmetric gradient backdrop (fades out before Statement rises over Hero) */}
       <div
@@ -281,7 +281,10 @@ export function Hero() {
         style={{ background: "var(--hero-bg-gradient)" }}
       />
       {/* 1. Marquee row 1 (italic serif, orange tint) */}
-      <div ref={marqueeRow1Ref} className="relative z-0 w-full">
+      <div
+        ref={marqueeRow1Ref}
+        className="relative md:-top-[clamp(24px,5vh,56px)] z-0 w-full"
+      >
         <Marquee
           items={siteContent.hero.marqueeRow1}
           direction="left"
@@ -294,7 +297,7 @@ export function Hero() {
         <div
           ref={logoSlotRef}
           id="hero-logo-slot"
-          className="block relative z-[2] w-[min(560px,76vw)] lg:w-[min(560px,60vw)] pointer-events-none"
+          className="block relative z-[2] w-[min(560px,76vw,175svh)] md:w-[clamp(280px,26vw,500px)] md:h-auto pointer-events-none"
           style={{ aspectRatio: "20 / 4.6" }}
           aria-hidden="true"
         />
@@ -314,7 +317,10 @@ export function Hero() {
       )}
 
       {/* 3. Marquee row 2 (bold grey sans) */}
-      <div ref={marqueeRow2Ref} className="relative z-0 w-full">
+      <div
+        ref={marqueeRow2Ref}
+        className="relative md:top-[clamp(24px,5vh,56px)] z-0 w-full"
+      >
         <Marquee
           items={siteContent.hero.marqueeRow2}
           direction="right"

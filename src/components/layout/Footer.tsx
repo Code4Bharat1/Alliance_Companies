@@ -113,9 +113,8 @@ export function Footer() {
           </div>
         </div>
 
-        <div className="pt-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs sm:text-sm text-[var(--color-navy-subtle)]">
+        <div className="pt-8 flex items-center justify-center text-center text-xs sm:text-sm text-[var(--color-navy-subtle)]">
           <p>{siteContent.footer.copyright}</p>
-          <p>{siteContent.brand.since}</p>
         </div>
       </div>
     </footer>

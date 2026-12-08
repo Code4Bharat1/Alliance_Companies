@@ -1007,6 +1007,6 @@ export const siteContent = {
       "Uniting education, industry, and student ambition under one trusted roof since 2011.",
     companiesLabel: "Our Companies",
     navLabel: "Navigation",
-    copyright: "© Alliance Group of Companies, Since 2011",
+    copyright: "2026 © Alliance Group of Companies",
   },
 } as const;

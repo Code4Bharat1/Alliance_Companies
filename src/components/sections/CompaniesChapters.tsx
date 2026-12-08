@@ -896,7 +896,7 @@ export function CompaniesChapters() {
             const marqueeReserve =
               chIdx === 2
                 ? isMobileLayout
-                  ? 52
+                  ? 58
                   : CONFIG.marquee.heightPx + 14
                 : 0;
             const chHeadEl = chHeadersList[chIdx];
@@ -3239,7 +3239,7 @@ export function CompaniesChapters() {
           {marqueeBadges.length > 0 && (
             <div
               ref={marqueeRef}
-              className="absolute left-5 right-5 lg:left-[46vw] lg:right-[3vw] bottom-[calc(54px+env(safe-area-inset-bottom))] lg:bottom-[76px] h-[40px] lg:h-[54px] z-25 overflow-hidden [&:hover_.animate-marquee-left]:[animation-play-state:paused] [&:hover_.animate-marquee-right]:[animation-play-state:paused]"
+              className="absolute left-5 right-5 lg:left-[46vw] lg:right-[3vw] bottom-[calc(58px+env(safe-area-inset-bottom))] lg:bottom-[76px] h-[40px] lg:h-[54px] z-25 overflow-hidden [&:hover_.animate-marquee-left]:[animation-play-state:paused] [&:hover_.animate-marquee-right]:[animation-play-state:paused]"
               style={{ opacity: 0 }}
             >
               <div className="flex flex-col justify-center gap-1.5 h-full">
