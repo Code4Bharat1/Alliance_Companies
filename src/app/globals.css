@@ -12,7 +12,7 @@
 
   /* Brand accents from Alliance logo */
   --color-orange: #f28c28;
-  --hero-marquee-green: #409c35;
+  --hero-marquee-blue: #1273cc;
   /* Composited equivalents of #FBC27A (0%) -> #FBF7EE (28%..72%) -> #7FCB97 (100%) over #FFFFFF so contour lines remain visible */
   --hero-bg-gradient: linear-gradient(
     to bottom,
@@ -75,6 +75,7 @@ html {
   color: var(--color-navy);
   scroll-padding-top: 64px;
   scroll-behavior: auto;
+  overflow-x: clip;
 }
 
 body {
@@ -116,16 +117,6 @@ body {
 
 .animate-marquee-right {
   animation: marquee-right 40s linear infinite;
-}
-
-@media (max-width: 1023px) {
-  .animate-marquee-left {
-    animation-duration: 54s;
-  }
-
-  .animate-marquee-right {
-    animation-duration: 60s;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

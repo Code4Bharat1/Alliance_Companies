@@ -1276,12 +1276,20 @@ export function JourneyGallery() {
       );
 
       cards.forEach((card) => {
-        const photoEl = card.querySelector<HTMLElement>(".mobile-card-photo");
+        const parallaxEl = card.querySelector<HTMLElement>(
+          ".mobile-card-parallax"
+        );
         const quoteEl = card.querySelector<HTMLElement>(".mobile-card-quote");
         const textEl = card.querySelector<HTMLElement>(".mobile-wipe-text");
         const barEl = card.querySelector<HTMLElement>(".mobile-wipe-bar");
 
-        if (photoEl) gsap.set(photoEl, { opacity: 0, y: 24 });
+        gsap.set(card, {
+          opacity: 0,
+          y: 26,
+          scale: 0.96,
+          transformOrigin: "center bottom",
+          force3D: true,
+        });
         if (quoteEl) gsap.set(quoteEl, { opacity: 0, y: 12 });
         if (textEl) gsap.set(textEl, { clipPath: "inset(0 100% 0 0)" });
         if (barEl) {
@@ -1294,23 +1302,22 @@ export function JourneyGallery() {
 
         const cardTl = gsap.timeline({ paused: true });
 
-        if (photoEl) {
-          cardTl.to(
-            photoEl,
-            {
-              opacity: 1,
-              y: 0,
-              duration: 0.6,
-              ease: "power3.out",
-              clearProps: "transform",
-            },
-            0
-          );
-        }
+        cardTl.to(
+          card,
+          {
+            opacity: 1,
+            y: 0,
+            scale: 1,
+            duration: 0.6,
+            ease: "power3.out",
+            clearProps: "transform",
+          },
+          0
+        );
 
         if (barEl) {
           cardTl
-            .set(barEl, { autoAlpha: 1, transformOrigin: "left center" }, 0.05)
+            .set(barEl, { autoAlpha: 1, transformOrigin: "left center" }, 0.08)
             .to(
               barEl,
               {
@@ -1318,9 +1325,9 @@ export function JourneyGallery() {
                 duration: 0.25,
                 ease: "power3.out",
               },
-              0.05
+              0.08
             )
-            .set(barEl, { transformOrigin: "right center" }, 0.3)
+            .set(barEl, { transformOrigin: "right center" }, 0.33)
             .to(
               barEl,
               {
@@ -1328,9 +1335,9 @@ export function JourneyGallery() {
                 duration: 0.35,
                 ease: "power3.out",
               },
-              0.3
+              0.33
             )
-            .set(barEl, { autoAlpha: 0 }, 0.65);
+            .set(barEl, { autoAlpha: 0 }, 0.68);
         }
 
         if (textEl) {
@@ -1338,10 +1345,10 @@ export function JourneyGallery() {
             textEl,
             {
               clipPath: "inset(0 0% 0 0)",
-              duration: 0.3,
+              duration: 0.32,
               ease: "power3.out",
             },
-            0.12
+            0.14
           );
         }
 
@@ -1355,22 +1362,49 @@ export function JourneyGallery() {
               ease: "power3.out",
               clearProps: "transform",
             },
-            0.16
+            0.2
           );
         }
 
         ScrollTrigger.create({
           trigger: card,
-          start: "top 88%",
+          start: "top 85%",
           once: true,
+          invalidateOnRefresh: true,
           onEnter: () => cardTl.play(),
+          onRefresh: (self) => {
+            if (self.progress > 0 || self.isActive) cardTl.play();
+          },
         });
+
+        if (parallaxEl) {
+          gsap.fromTo(
+            parallaxEl,
+            { y: 20 },
+            {
+              y: -20,
+              ease: "none",
+              force3D: true,
+              scrollTrigger: {
+                trigger: card,
+                start: "top bottom",
+                end: "bottom top",
+                scrub: true,
+                invalidateOnRefresh: true,
+              },
+            }
+          );
+        }
       });
 
       const mobileFinal = mobileFinalRef.current;
       if (mobileFinal) {
-        const coverMasks = gsap.utils.toArray<HTMLElement>(
-          ".mobile-final-cover-mask",
+        const finalWords = gsap.utils.toArray<HTMLElement>(
+          ".mobile-final-word",
+          mobileFinal
+        );
+        const finalDescLines = gsap.utils.toArray<HTMLElement>(
+          ".mobile-final-desc-line",
           mobileFinal
         );
         const accentWord = mobileFinal.querySelector<HTMLElement>(
@@ -1384,43 +1418,58 @@ export function JourneyGallery() {
           mobileFinal
         );
 
-        gsap.set(coverMasks, { clipPath: "inset(0 0% 0 0)", autoAlpha: 1 });
+        if (finalWords.length) {
+          gsap.set(finalWords, { yPercent: 110, autoAlpha: 0 });
+        }
+        if (finalDescLines.length) {
+          gsap.set(finalDescLines, { y: 14, autoAlpha: 0 });
+        }
         if (accentWord) {
-          gsap.set(accentWord, { clipPath: "inset(0 100% 0 0)", autoAlpha: 0 });
+          gsap.set(accentWord, { yPercent: 110, autoAlpha: 0 });
         }
         if (ctaEl) gsap.set(ctaEl, { autoAlpha: 0, y: 14 });
-        if (finalImgs.length) gsap.set(finalImgs, { autoAlpha: 0, y: 20 });
+        if (finalImgs.length) gsap.set(finalImgs, { autoAlpha: 0, y: 20, scale: 0.96 });
 
         const mobileFinalTl = gsap.timeline({ paused: true });
 
-        if (coverMasks.length) {
-          const staggerStep = coverMasks.length > 1 ? 0.055 : 0;
-          const wipeTotal =
-            0.55 + Math.max(0, coverMasks.length - 1) * staggerStep;
-          mobileFinalTl
-            .to(
-              coverMasks,
-              {
-                clipPath: "inset(0 0% 0 100%)",
-                duration: 0.55,
-                stagger: staggerStep,
-                ease: "power3.out",
-              },
-              0
-            )
-            .set(coverMasks, { autoAlpha: 0 }, wipeTotal);
+        if (finalWords.length) {
+          mobileFinalTl.to(
+            finalWords,
+            {
+              yPercent: 0,
+              autoAlpha: 1,
+              duration: 0.5,
+              stagger: 0.05,
+              ease: "power3.out",
+            },
+            0
+          );
         }
 
         if (accentWord) {
           mobileFinalTl.to(
             accentWord,
             {
-              clipPath: "inset(0 0% 0 0)",
+              yPercent: 0,
               autoAlpha: 1,
-              duration: 0.5,
+              duration: 0.52,
               ease: "power3.out",
             },
-            0.35
+            0.22
+          );
+        }
+
+        if (finalDescLines.length) {
+          mobileFinalTl.to(
+            finalDescLines,
+            {
+              y: 0,
+              autoAlpha: 1,
+              duration: 0.5,
+              stagger: 0.08,
+              ease: "power3.out",
+            },
+            0.26
           );
         }
 
@@ -1434,7 +1483,7 @@ export function JourneyGallery() {
               ease: "power3.out",
               clearProps: "transform",
             },
-            0.48
+            0.38
           );
         }
 
@@ -1444,20 +1493,25 @@ export function JourneyGallery() {
             {
               autoAlpha: 1,
               y: 0,
+              scale: 1,
               duration: 0.6,
               stagger: 0.08,
               ease: "power3.out",
               clearProps: "transform",
             },
-            0.4
+            0.32
           );
         }
 
         ScrollTrigger.create({
           trigger: mobileFinal,
-          start: "top 55%",
+          start: "top 85%",
           once: true,
+          invalidateOnRefresh: true,
           onEnter: () => mobileFinalTl.play(),
+          onRefresh: (self) => {
+            if (self.progress > 0 || self.isActive) mobileFinalTl.play();
+          },
         });
 
         return () => {
@@ -1471,6 +1525,7 @@ export function JourneyGallery() {
       if (!cancelled) ScrollTrigger.refresh();
     };
 
+    const rafId = window.requestAnimationFrame(refreshAfterLoad);
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(refreshAfterLoad);
     }
@@ -1478,6 +1533,7 @@ export function JourneyGallery() {
 
     return () => {
       cancelled = true;
+      window.cancelAnimationFrame(rafId);
       window.removeEventListener("load", refreshAfterLoad);
       mm.revert();
     };
@@ -1858,14 +1914,16 @@ export function JourneyGallery() {
                   <div
                     className={`mobile-card-photo relative w-full ${sizeConfig.aspect} overflow-hidden rounded-2xl bg-white border border-[var(--color-border)]`}
                   >
-                    <Image
-                      src={item.image}
-                      alt={item.alt}
-                      fill
-                      loading="lazy"
-                      sizes="(max-width: 767px) 100vw, 50vw"
-                      className="object-cover"
-                    />
+                    <div className="mobile-card-parallax relative w-full h-[calc(100%+40px)] -top-[20px]">
+                      <Image
+                        src={item.image}
+                        alt={item.alt}
+                        fill
+                        loading="lazy"
+                        sizes="(max-width: 767px) 100vw, 50vw"
+                        className="object-cover"
+                      />
+                    </div>
                   </div>
 
                   <figcaption className="space-y-2 px-1">
@@ -1916,17 +1974,11 @@ export function JourneyGallery() {
                         className={
                           isAccent
                             ? "mobile-final-accent inline-block font-serif italic font-normal text-[var(--color-orange)]"
-                            : "inline-block"
+                            : "mobile-final-word inline-block"
                         }
                       >
                         {word}
                       </span>
-                      {!isAccent && !reducedMotion && (
-                        <span
-                          className="mobile-final-cover-mask pointer-events-none absolute inset-0 bg-[var(--color-navy)]"
-                          aria-hidden="true"
-                        />
-                      )}
                     </span>
                   );
                 })}
@@ -1936,13 +1988,7 @@ export function JourneyGallery() {
             <div className="space-y-2 text-base sm:text-lg text-[var(--color-navy-muted)] leading-relaxed max-w-xl">
               {finalDescLines.map((line, idx) => (
                 <div key={idx} className="relative overflow-hidden">
-                  <p>{line}</p>
-                  {!reducedMotion && (
-                    <span
-                      className="mobile-final-cover-mask pointer-events-none absolute inset-0 bg-[var(--color-navy)]"
-                      aria-hidden="true"
-                    />
-                  )}
+                  <p className="mobile-final-desc-line">{line}</p>
                 </div>
               ))}
             </div>

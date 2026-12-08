@@ -17,7 +17,7 @@ export function CompaniesStack() {
 
     const mm = gsap.matchMedia();
 
-    // Mobile / Tablet (<1024px): natural vertical flow, per-card once-only reveals
+    // Mobile / Tablet (<1024px): natural vertical flow, one-by-one card fade-up (stagger 0.12s)
     mm.add("(max-width: 1023px)", () => {
       const introItems = gsap.utils.toArray<HTMLElement>(
         ".companies-mobile-intro",
@@ -25,91 +25,67 @@ export function CompaniesStack() {
       );
       if (introItems.length) {
         gsap.set(introItems, { opacity: 0, y: 20 });
+        const playIntro = () => {
+          gsap.to(introItems, {
+            opacity: 1,
+            y: 0,
+            duration: 0.6,
+            stagger: 0.06,
+            ease: "power3.out",
+            clearProps: "transform",
+          });
+        };
         ScrollTrigger.create({
           trigger: introItems[0],
           start: "top 88%",
           once: true,
-          onEnter: () => {
-            gsap.to(introItems, {
-              opacity: 1,
-              y: 0,
-              duration: 0.6,
-              stagger: 0.06,
-              ease: "power3.out",
-              clearProps: "transform",
-            });
+          invalidateOnRefresh: true,
+          onEnter: playIntro,
+          onRefresh: (self) => {
+            if (self.progress > 0 || self.isActive) playIntro();
           },
         });
       }
 
       const sheets = gsap.utils.toArray<HTMLElement>(".company-sheet", stage);
-      sheets.forEach((sheet) => {
-        const imageEl = sheet.querySelector<HTMLElement>(".company-card-image");
-        const textItems = gsap.utils.toArray<HTMLElement>(
-          ".company-card-stagger",
-          sheet
-        );
-        const ctaEl = sheet.querySelector<HTMLElement>(".company-card-cta");
+      if (sheets.length) {
+        gsap.set(sheets, { opacity: 0, y: 28, force3D: true });
 
-        if (imageEl) gsap.set(imageEl, { opacity: 0, y: 24 });
-        if (textItems.length) gsap.set(textItems, { opacity: 0, y: 18 });
-        if (ctaEl) gsap.set(ctaEl, { opacity: 0, y: 14 });
-
-        const cardTl = gsap.timeline({ paused: true });
-
-        if (imageEl) {
-          cardTl.to(
-            imageEl,
-            {
+        ScrollTrigger.batch(sheets, {
+          start: "top 85%",
+          once: true,
+          onEnter: (batch) => {
+            gsap.to(batch, {
               opacity: 1,
               y: 0,
               duration: 0.65,
+              stagger: 0.12,
               ease: "power3.out",
+              overwrite: "auto",
               clearProps: "transform",
-            },
-            0
-          );
-        }
-
-        if (textItems.length) {
-          cardTl.to(
-            textItems,
-            {
-              opacity: 1,
-              y: 0,
-              duration: 0.55,
-              stagger: 0.06,
-              ease: "power3.out",
-              clearProps: "transform",
-            },
-            0.08
-          );
-        }
-
-        if (ctaEl) {
-          cardTl.to(
-            ctaEl,
-            {
-              opacity: 1,
-              y: 0,
-              duration: 0.5,
-              ease: "power3.out",
-              clearProps: "transform",
-            },
-            0.28
-          );
-        }
-
-        ScrollTrigger.create({
-          trigger: sheet,
-          start: "top 85%",
-          once: true,
-          onEnter: () => cardTl.play(),
+            });
+          },
         });
-      });
+      }
     });
 
-    return () => mm.revert();
+    let cancelled = false;
+    const refreshAfterLayout = () => {
+      if (!cancelled) ScrollTrigger.refresh();
+    };
+
+    const rafId = window.requestAnimationFrame(refreshAfterLayout);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(refreshAfterLayout);
+    }
+    window.addEventListener("load", refreshAfterLayout);
+
+    return () => {
+      cancelled = true;
+      window.cancelAnimationFrame(rafId);
+      window.removeEventListener("load", refreshAfterLayout);
+      mm.revert();
+    };
   }, []);
 
   return (

@@ -68,17 +68,47 @@ export function SmoothScroll({ children }: SmoothScrollProps) {
     setLocomotiveScroll(locomotive);
     locomotive.scrollTo(0, { immediate: true, force: true });
 
+    let lastWidth = window.innerWidth;
+    let resizeRefreshTimer: number | null = null;
+
     const onLateLoad = () => {
       if (cancelled) return;
       locomotive.resize();
       scheduleDebouncedRefresh();
     };
 
+    const scheduleOrientationOrResizeRefresh = (forceRefresh: boolean) => {
+      if (cancelled) return;
+      const currWidth = window.innerWidth;
+      if (!forceRefresh && currWidth < 1024 && Math.abs(currWidth - lastWidth) <= 1) {
+        return;
+      }
+      lastWidth = currWidth;
+      if (resizeRefreshTimer !== null) {
+        window.clearTimeout(resizeRefreshTimer);
+      }
+      resizeRefreshTimer = window.setTimeout(() => {
+        if (cancelled) return;
+        locomotive.resize();
+        ScrollTrigger.refresh();
+      }, 220);
+    };
+
+    const onResize = () => scheduleOrientationOrResizeRefresh(false);
+    const onOrientationChange = () => scheduleOrientationOrResizeRefresh(true);
+
     window.addEventListener("load", onLateLoad);
+    window.addEventListener("resize", onResize);
+    window.addEventListener("orientationchange", onOrientationChange);
 
     if (document.fonts && document.fonts.ready) {
       document.fonts.ready.then(() => {
-        if (!cancelled) locomotive.resize();
+        if (!cancelled) {
+          locomotive.resize();
+          if (window.scrollY > 0) {
+            ScrollTrigger.refresh();
+          }
+        }
       });
     }
 
@@ -87,7 +117,12 @@ export function SmoothScroll({ children }: SmoothScrollProps) {
       if (refreshTimer !== null) {
         window.clearTimeout(refreshTimer);
       }
+      if (resizeRefreshTimer !== null) {
+        window.clearTimeout(resizeRefreshTimer);
+      }
       window.removeEventListener("load", onLateLoad);
+      window.removeEventListener("resize", onResize);
+      window.removeEventListener("orientationchange", onOrientationChange);
       if (customTickerFn) {
         gsap.ticker.remove(customTickerFn);
         customTickerFn = null;

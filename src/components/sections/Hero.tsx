@@ -12,7 +12,6 @@ export function Hero() {
   const marqueeRow1Ref = useRef<HTMLDivElement | null>(null);
   const marqueeRow2Ref = useRef<HTMLDivElement | null>(null);
   const logoSlotRef = useRef<HTMLDivElement | null>(null);
-  const mobileHeadingRef = useRef<HTMLDivElement | null>(null);
   const hasRevealedLogoRef = useRef(false);
   const [reducedMotion, setReducedMotion] = useState(false);
 
@@ -32,7 +31,6 @@ export function Hero() {
     const marqueeRow1 = marqueeRow1Ref.current;
     const marqueeRow2 = marqueeRow2Ref.current;
     const logoSlot = logoSlotRef.current;
-    const mobileHeading = mobileHeadingRef.current;
     const brandLogo = document.getElementById("brand-logo");
     const logoDock = document.getElementById("logo-dock");
     const navbarBackdrop = document.getElementById("navbar-backdrop");
@@ -41,22 +39,19 @@ export function Hero() {
 
     if (!section || !brandLogo || !logoDock || !logoSlot) return;
 
-    const mm = gsap.matchMedia();
+    let cancelled = false;
+    let ctx: gsap.Context | null = null;
+    let revealTween: gsap.core.Tween | null = null;
 
-    mm.add("(min-width: 1024px)", () => {
-      let cancelled = false;
-      let ctx: gsap.Context | null = null;
-      let revealTween: gsap.core.Tween | null = null;
+    const forceTop = () => {
+      window.scrollTo(0, 0);
+      const loco = getLocomotiveScroll();
+      if (loco) {
+        loco.scrollTo(0, { immediate: true, force: true });
+      }
+    };
 
-      const forceTop = () => {
-        window.scrollTo(0, 0);
-        const loco = getLocomotiveScroll();
-        if (loco) {
-          loco.scrollTo(0, { immediate: true, force: true });
-        }
-      };
-
-      const setupDesktopHero = async () => {
+    const setupPinnedHero = async () => {
         // 1. Scroll restoration & immediate scroll reset
         if ("scrollRestoration" in history) {
           history.scrollRestoration = "manual";
@@ -262,36 +257,13 @@ export function Hero() {
         }
       };
 
-      void setupDesktopHero();
+    void setupPinnedHero();
 
-      return () => {
-        cancelled = true;
-        revealTween?.kill();
-        ctx?.revert();
-      };
-    });
-
-    mm.add("(max-width: 1023px)", () => {
-      gsap.set(brandLogo, {
-        clearProps: "transform,transformOrigin,opacity,visibility",
-      });
-
-      if (mobileHeading) {
-        gsap.fromTo(
-          mobileHeading,
-          { opacity: 0, y: 18 },
-          {
-            opacity: 1,
-            y: 0,
-            duration: 0.6,
-            ease: "power3.out",
-            clearProps: "transform",
-          }
-        );
-      }
-    });
-
-    return () => mm.revert();
+    return () => {
+      cancelled = true;
+      revealTween?.kill();
+      ctx?.revert();
+    };
   }, [reducedMotion]);
 
   return (
@@ -299,7 +271,7 @@ export function Hero() {
       id="hero"
       ref={sectionRef}
       aria-label={siteContent.hero.ariaLabel}
-      className="relative z-10 flex h-[100svh] w-full flex-col items-center justify-center gap-[clamp(1.5rem,5vh,3.5rem)] overflow-hidden bg-transparent pb-12 -mb-px"
+      className="relative z-10 flex h-screen supports-[height:100svh]:h-[100svh] w-full flex-col items-center justify-center gap-[clamp(1.2rem,4.5vh,3.5rem)] lg:gap-[clamp(1.5rem,5vh,3.5rem)] overflow-hidden bg-transparent pb-6 sm:pb-10 lg:pb-12"
     >
       {/* Hero-only symmetric gradient backdrop (fades out before Statement rises over Hero) */}
       <div
@@ -307,16 +279,6 @@ export function Hero() {
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 -z-10"
         style={{ background: "var(--hero-bg-gradient)" }}
-      />
-      {/* Soft bottom fade to #FFFFFF matching Statement's BackgroundLayer backdrop */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 bottom-0 -z-[5]"
-        style={{
-          height: "clamp(140px, 22vh, 240px)",
-          background:
-            "linear-gradient(to bottom, rgba(255,255,255,0) 0%, rgba(255,255,255,0.35) 40%, rgba(255,255,255,0.8) 75%, var(--bg-stop-white, #FFFFFF) 100%)",
-        }}
       />
       {/* 1. Marquee row 1 (italic serif, orange tint) */}
       <div ref={marqueeRow1Ref} className="relative z-0 w-full">
@@ -327,32 +289,29 @@ export function Hero() {
         />
       </div>
 
-      {/* 2. Logo slot: reserves exact space on desktop for the fixed <Logo /> (z-index 2); static heading on mobile/reducedMotion */}
+      {/* 2. Logo slot: reserves exact space for the fixed <Logo /> (z-index 2) across desktop & mobile; static heading only under reducedMotion */}
       {!reducedMotion && (
         <div
           ref={logoSlotRef}
           id="hero-logo-slot"
-          className="hidden lg:block relative z-[2] w-[min(560px,60vw)] pointer-events-none"
+          className="block relative z-[2] w-[min(560px,76vw)] lg:w-[min(560px,60vw)] pointer-events-none"
           style={{ aspectRatio: "20 / 4.6" }}
           aria-hidden="true"
         />
       )}
 
-      <div
-        ref={mobileHeadingRef}
-        className={
-          reducedMotion
-            ? "relative z-[2] flex flex-col items-center text-center px-6 gap-2"
-            : "lg:hidden relative z-[2] flex flex-col items-center text-center px-6 gap-2"
-        }
-      >
-        <span className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--color-orange)]">
-          {siteContent.brand.since}
-        </span>
-        <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-[var(--color-navy)] max-w-xl leading-[1.08]">
-          {siteContent.brand.name}
-        </h1>
-      </div>
+      {reducedMotion && (
+        <div
+          className="relative z-[2] flex flex-col items-center text-center px-6 gap-2"
+        >
+          <span className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--color-orange)]">
+            {siteContent.brand.since}
+          </span>
+          <h1 className="text-3xl sm:text-5xl font-bold tracking-tight text-[var(--color-navy)] max-w-xl leading-[1.08]">
+            {siteContent.brand.name}
+          </h1>
+        </div>
+      )}
 
       {/* 3. Marquee row 2 (bold grey sans) */}
       <div ref={marqueeRow2Ref} className="relative z-0 w-full">

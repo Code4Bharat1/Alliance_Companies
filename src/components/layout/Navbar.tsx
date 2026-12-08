@@ -43,7 +43,7 @@ export function Navbar() {
     scrollToSection(href);
   };
 
-  const isPinnedHeroMode = viewportMode === "desktop" && !reducedMotion;
+  const isPinnedHeroMode = !reducedMotion;
 
   return (
     <header className="fixed top-0 left-0 right-0 z-[60] h-14 md:h-16 py-0 pointer-events-none">
@@ -56,7 +56,7 @@ export function Navbar() {
           aria-hidden="true"
         />
 
-        <div className="relative z-20 mx-auto flex h-full max-w-7xl items-center justify-between px-6 sm:px-10 py-0">
+        <div className="relative z-20 mx-auto flex h-full max-w-7xl items-center justify-between px-4 sm:px-10 py-0">
           {/* Left: Dock target placeholder with fixed dimensions matching <Logo /> */}
           <div
             id="logo-dock"
@@ -88,8 +88,8 @@ export function Navbar() {
               aria-label={siteContent.brand.name}
               className={
                 isPinnedHeroMode
-                  ? "fixed top-0 left-0 z-[60] block pointer-events-auto origin-top-left focus-visible:rounded-md"
-                  : "relative flex items-center pointer-events-auto focus-visible:rounded-md"
+                  ? "fixed top-0 left-0 z-[60] block pointer-events-auto origin-top-left focus-visible:rounded-md after:content-[''] after:absolute after:-inset-y-2 after:inset-x-0 lg:after:hidden"
+                  : "relative flex items-center pointer-events-auto focus-visible:rounded-md after:content-[''] after:absolute after:-inset-y-2 after:inset-x-0 lg:after:hidden"
               }
               style={isPinnedHeroMode ? HIDDEN_HERO_LOGO_STYLE : undefined}
             >
@@ -114,7 +114,7 @@ export function Navbar() {
             <button
               type="button"
               onClick={() => handleNavClick("#companies")}
-              className="inline-flex items-center gap-2 rounded-full bg-[var(--color-navy)] px-4 py-2 text-xs sm:text-sm font-semibold text-white transition-colors duration-200 hover:bg-[var(--color-orange)] cursor-pointer"
+              className="inline-flex items-center justify-center gap-2 min-h-[44px] lg:min-h-0 rounded-full bg-[var(--color-navy)] px-4 py-2.5 lg:py-2 text-xs sm:text-sm font-semibold text-white whitespace-nowrap transition-colors duration-200 hover:bg-[var(--color-orange)] cursor-pointer"
             >
               <span>{siteContent.nav.ctaLabel}</span>
             </button>

@@ -19,7 +19,7 @@ export function Marquee({
   const textStyle =
     variant === "serif-accent"
       ? "font-serif italic font-normal text-[var(--color-orange)]/45"
-      : "font-sans font-bold uppercase tracking-tight text-[var(--hero-marquee-green)]/45";
+      : "font-sans font-bold uppercase tracking-tight text-[var(--hero-marquee-blue)]/45";
 
   const renderTrack = (trackIndex: number) => (
     <div

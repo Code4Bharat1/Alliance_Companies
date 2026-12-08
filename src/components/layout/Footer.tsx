@@ -18,7 +18,7 @@ export function Footer() {
                 scrollToSection("#hero");
               }}
               aria-label={siteContent.brand.name}
-              className="inline-block"
+              className="inline-flex items-center min-h-[44px] lg:inline-block lg:min-h-0"
             >
               <Logo size={9} />
             </a>
@@ -31,7 +31,7 @@ export function Footer() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Chat on WhatsApp with 8976104646"
-                className="group inline-flex items-center gap-2.5 rounded-full border border-[var(--color-border)] bg-white px-4 py-2 text-sm font-semibold text-[var(--color-navy)] shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#25D366]/60 hover:shadow-sm"
+                className="group inline-flex items-center gap-2.5 min-h-[44px] lg:min-h-0 rounded-full border border-[var(--color-border)] bg-white px-4 py-2 text-sm font-semibold text-[var(--color-navy)] shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-[#25D366]/60 hover:shadow-sm"
               >
                 <span
                   className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#25D366] text-white shrink-0"
@@ -62,7 +62,7 @@ export function Footer() {
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--color-navy-subtle)]">
               {siteContent.footer.navLabel}
             </p>
-            <ul className="space-y-2.5">
+            <ul className="space-y-0 lg:space-y-2.5">
               {siteContent.nav.menuLinks.map((link) => (
                 <li key={link.href}>
                   <a
@@ -71,7 +71,7 @@ export function Footer() {
                       e.preventDefault();
                       scrollToSection(link.href);
                     }}
-                    className="text-sm font-medium text-[var(--color-navy)] hover:text-[var(--color-orange)] transition-colors"
+                    className="inline-flex items-center min-h-[44px] lg:min-h-0 text-sm font-medium text-[var(--color-navy)] hover:text-[var(--color-orange)] transition-colors"
                   >
                     {link.label}
                   </a>
@@ -85,14 +85,14 @@ export function Footer() {
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[var(--color-navy-subtle)]">
               {siteContent.footer.companiesLabel}
             </p>
-            <ul className="space-y-2.5">
+            <ul className="space-y-0 lg:space-y-2.5">
               {siteContent.companies.map((company) => (
                 <li key={company.id}>
                   <a
                     href={company.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="group inline-flex items-center gap-2.5 text-sm font-medium text-[var(--color-navy)] hover:underline"
+                    className="group inline-flex items-center gap-2.5 min-h-[44px] lg:min-h-0 text-sm font-medium text-[var(--color-navy)] hover:underline"
                   >
                     <span
                       className="h-2 w-2 rounded-full"

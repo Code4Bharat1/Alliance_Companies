@@ -162,6 +162,10 @@ function getResolvedEraPalette(
       isDeep: false,
     };
   }
+  const bgRgb = parseHexColor(t.bg);
+  const isDeepBg = bgRgb
+    ? relativeLuminance(bgRgb) < 0.35
+    : themeKey !== "foundation" && themeKey !== "ecosystem";
   return {
     bg: t.bg,
     text: t.text,
@@ -169,7 +173,7 @@ function getResolvedEraPalette(
     accentText: t.accentText,
     secondary: t.secondary,
     outline: t.outline,
-    isDeep: themeKey !== "foundation" && themeKey !== "ecosystem",
+    isDeep: isDeepBg,
   };
 }
 
@@ -468,7 +472,6 @@ export function CompaniesChapters() {
   const marqueeRef = useRef<HTMLDivElement | null>(null);
   const breakOverlayRef = useRef<HTMLDivElement | null>(null);
   const railFillRef = useRef<HTMLDivElement | null>(null);
-  const mobileRootRef = useRef<HTMLDivElement | null>(null);
 
   const pinStRef = useRef<ScrollTrigger | null>(null);
   const labelProgressMapRef = useRef<Map<number, number>>(new Map());
@@ -476,7 +479,6 @@ export function CompaniesChapters() {
   const countedItemsRef = useRef<Set<number>>(new Set());
   const pulsedStatesRef = useRef<Set<number>>(new Set());
 
-  const [isDesktop, setIsDesktop] = useState(true);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [fontsLoaded, setFontsLoaded] = useState(false);
   const [announcedYear, setAnnouncedYear] = useState<string>(PLAN.firstYearStr);
@@ -498,14 +500,11 @@ export function CompaniesChapters() {
   } = PLAN;
 
   useEffect(() => {
-    const desktopMq = window.matchMedia("(min-width: 1024px)");
     const motionMq = window.matchMedia("(prefers-reduced-motion: reduce)");
     const sync = () => {
-      setIsDesktop(desktopMq.matches);
       setReducedMotion(motionMq.matches);
     };
     sync();
-    desktopMq.addEventListener("change", sync);
     motionMq.addEventListener("change", sync);
 
     let cancelled = false;
@@ -521,7 +520,6 @@ export function CompaniesChapters() {
 
     return () => {
       cancelled = true;
-      desktopMq.removeEventListener("change", sync);
       motionMq.removeEventListener("change", sync);
     };
   }, []);
@@ -560,9 +558,9 @@ export function CompaniesChapters() {
     });
   }, [companiesMap, items]);
 
-  // Desktop (>=1024px) Pinned Era Scene Stage
+  // Unified Pinned Era Scene Stage (Desktop >=1024px & Mobile <1024px)
   useEffect(() => {
-    if (!isDesktop || reducedMotion || !fontsLoaded) return;
+    if (reducedMotion || !fontsLoaded) return;
     const sheet = sheetRef.current;
     const stage = stageRef.current;
     const innerStage = innerStageRef.current;
@@ -592,12 +590,20 @@ export function CompaniesChapters() {
     const ctx = gsap.context(() => {
       const mm = gsap.matchMedia();
 
-      mm.add("(min-width: 1024px)", () => {
+      const setupPinnedStage = (isMobileLayout: boolean) => {
         let cellHeightPx = 100;
         let startX = 0;
+        let dockedX = 0;
         let startCenterY = 300;
         let leftCenterY = 300;
         let targetScale = 0.65;
+
+        const getNavHeightPx = () =>
+          !isMobileLayout
+            ? CONFIG.navbarHeight
+            : window.innerWidth >= 768
+              ? 64
+              : 56;
 
         const inDigits = [0, 1, 2, 3].map((c) =>
           yearDigits.querySelector<HTMLElement>(`[data-digit-in="${c}"]`)
@@ -654,18 +660,17 @@ export function CompaniesChapters() {
         const measureAndFitLayout = (runDevChecks: boolean) => {
           const vw = window.innerWidth;
           const stageHeight =
-            innerStage.clientHeight || window.innerHeight - CONFIG.navbarHeight;
+            innerStage.clientHeight || window.innerHeight - getNavHeightPx();
           const railReserve = CONFIG.ENABLE_RAIL
-            ? CONFIG.rail.heightPx + CONFIG.rail.bottomGapPx
+            ? isMobileLayout
+              ? 48
+              : CONFIG.rail.heightPx + CONFIG.rail.bottomGapPx
             : 20;
 
           const headerHeightPx = headerEl.offsetHeight;
           const remainingTop = headerHeightPx + 6;
           const remainingBottom = stageHeight - railReserve - 8;
           const remainingH = Math.max(180, remainingBottom - remainingTop);
-
-          startCenterY = remainingTop + remainingH / 2;
-          leftCenterY = (stageHeight - railReserve) * 0.46;
 
           // 1. Pixel-measured odometer sizing
           allOdoCells.forEach((cell) => {
@@ -681,7 +686,9 @@ export function CompaniesChapters() {
           const probeFontPx = 120;
           yearDigits.style.fontSize = `${probeFontPx}px`;
           const probeWidth = Math.max(1, yearDigits.offsetWidth);
-          const targetCenterWidthPx = vw * (CONFIG.opening.centerWidthVw / 100);
+          const targetCenterWidthPx = isMobileLayout
+            ? Math.min(vw * 0.78, 360)
+            : vw * (CONFIG.opening.centerWidthVw / 100);
           let fittedFontPx = probeFontPx * (targetCenterWidthPx / probeWidth);
 
           yearDigits.style.fontSize = `${fittedFontPx}px`;
@@ -691,8 +698,8 @@ export function CompaniesChapters() {
             ? probeCell.getBoundingClientRect().height /
             (Number(gsap.getProperty(yearMove, "scale")) || 1)
             : fittedFontPx;
-          const estBlockH = rawCellH * 1.12 + 44;
-          const maxAllowedH = remainingH * 0.86;
+          const estBlockH = rawCellH * 1.12 + (isMobileLayout ? 36 : 44);
+          const maxAllowedH = remainingH * (isMobileLayout ? 0.56 : 0.86);
           if (estBlockH > maxAllowedH && estBlockH > 0) {
             fittedFontPx *= maxAllowedH / estBlockH;
             yearDigits.style.fontSize = `${fittedFontPx}px`;
@@ -721,9 +728,39 @@ export function CompaniesChapters() {
 
           const actualCenterWidth = Math.max(1, yearDigits.offsetWidth);
           const leftPadPx = vw * (CONFIG.opening.leftPaddingVw / 100);
-          const targetLeftWidthPx = vw * (CONFIG.opening.leftWidthVw / 100);
-          targetScale = Math.min(1, targetLeftWidthPx / actualCenterWidth);
           startX = (vw - actualCenterWidth) / 2 - leftPadPx;
+
+          if (isMobileLayout) {
+            const dockedTargetWidthPx = Math.min(
+              Math.max(vw * 0.34, 118),
+              200
+            );
+            targetScale = Math.min(1, dockedTargetWidthPx / actualCenterWidth);
+            dockedX = (vw >= 640 ? 24 : 20) - leftPadPx;
+            startCenterY = remainingTop + remainingH * 0.44;
+            const yearBlockH = Math.max(
+              cellHeightPx,
+              yearMove.offsetHeight || cellHeightPx
+            );
+            const dockedBlockH = yearBlockH * targetScale;
+            leftCenterY = 10 + dockedBlockH / 2;
+          } else {
+            const targetLeftWidthPx = vw * (CONFIG.opening.leftWidthVw / 100);
+            targetScale = Math.min(1, targetLeftWidthPx / actualCenterWidth);
+            dockedX = 0;
+            startCenterY = remainingTop + remainingH / 2;
+            leftCenterY = (stageHeight - railReserve) * 0.46;
+          }
+
+          const dockedBottomY = isMobileLayout
+            ? leftCenterY +
+            (Math.max(cellHeightPx, yearMove.offsetHeight || cellHeightPx) *
+              targetScale) /
+            2
+            : 0;
+          rightHeaders.style.marginTop = isMobileLayout
+            ? `${Math.round(dockedBottomY + 6)}px`
+            : "";
 
           // 2. FitText on Chapter Titles + Item Headlines + Word-level line splits
           const titleEls = gsap.utils.toArray<HTMLElement>(
@@ -731,12 +768,18 @@ export function CompaniesChapters() {
             rightHeaders
           );
           titleEls.forEach((tEl) => {
-            tEl.style.fontSize = CONFIG.chapterHeader.titleClamp;
-            const maxW = rightHeaders.clientWidth - 8;
+            tEl.style.fontSize = isMobileLayout
+              ? "clamp(1.3rem, 6.2vw, 2.2rem)"
+              : CONFIG.chapterHeader.titleClamp;
+            const maxW = rightHeaders.clientWidth - (isMobileLayout ? 0 : 8);
+            const maxTitleH = stageHeight * (isMobileLayout ? 0.14 : 0.24);
+            const minTitlePx = isMobileLayout
+              ? 18
+              : CONFIG.chapterHeader.titleMinPx;
             let fs = Number.parseFloat(getComputedStyle(tEl).fontSize);
             while (
-              (tEl.scrollWidth > maxW || tEl.clientHeight > stageHeight * 0.24) &&
-              fs > CONFIG.chapterHeader.titleMinPx
+              (tEl.scrollWidth > maxW || tEl.clientHeight > maxTitleH) &&
+              fs > minTitlePx
             ) {
               fs -= 2;
               tEl.style.fontSize = `${fs}px`;
@@ -746,14 +789,22 @@ export function CompaniesChapters() {
           // 3. Position right-items box cleanly below tallest active chapter header
           const maxHeaderH = Array.from(
             rightHeaders.querySelectorAll<HTMLElement>("[data-era-ch-header]")
-          ).reduce((mx, el) => Math.max(mx, el.offsetHeight), 90);
-          rightItems.style.top = `${maxHeaderH + 14}px`;
+          ).reduce(
+            (mx, el) => Math.max(mx, el.offsetHeight),
+            isMobileLayout ? 56 : 90
+          );
+          rightItems.style.top = isMobileLayout
+            ? `${Math.round(dockedBottomY + 6 + maxHeaderH + 10)}px`
+            : `${maxHeaderH + 14}px`;
 
           const itemCards = gsap.utils.toArray<HTMLElement>(
             "[data-era-year-item]",
             rightItems
           );
-          const availItemH = Math.max(200, rightItems.clientHeight - 8);
+          const availItemH = Math.max(
+            isMobileLayout ? 96 : 180,
+            rightItems.clientHeight - (isMobileLayout ? 4 : 8)
+          );
 
           itemCards.forEach((card) => {
             const itemIdx = Number(card.dataset.eraYearItem ?? "-1");
@@ -762,27 +813,57 @@ export function CompaniesChapters() {
             const bodyEl = card.querySelector<HTMLElement>(".eitem-body");
             const stampEls = gsap.utils.toArray<HTMLElement>(".era-stamp", card);
 
-            if (headEl && headEl.dataset.rawText) {
-              headEl.textContent = headEl.dataset.rawText;
+            if (headEl) {
+              headEl.style.fontSize = isMobileLayout
+                ? "clamp(1.05rem, 4.6vw, 1.45rem)"
+                : CONFIG.chapterItem.headlineClamp;
+              if (headEl.dataset.rawText) {
+                headEl.textContent = headEl.dataset.rawText;
+              }
             }
+            const baseBodyPx = isMobileLayout
+              ? vw >= 640
+                ? 15
+                : 14
+              : CONFIG.chapterItem.bodyPx;
+            const minBodyPx = isMobileLayout ? 12 : CONFIG.chapterItem.bodyMinPx;
             if (bodyEl) {
-              bodyEl.style.fontSize = `${CONFIG.chapterItem.bodyPx}px`;
+              bodyEl.style.fontSize = `${baseBodyPx}px`;
               if (bodyEl.dataset.rawText) {
                 bodyEl.textContent = bodyEl.dataset.rawText;
               }
             }
             stampEls.forEach((stEl) => {
-              stEl.style.width = `${CONFIG.chapterItem.stampWidthVw}vw`;
+              stEl.style.width = isMobileLayout
+                ? vw >= 640
+                  ? "118px"
+                  : "88px"
+                : `${CONFIG.chapterItem.stampWidthVw}vw`;
             });
 
             const marqueeReserve =
-              chIdx === 2 ? CONFIG.marquee.heightPx + 14 : 0;
-            const cardMaxH = Math.max(180, availItemH - marqueeReserve);
+              chIdx === 2
+                ? isMobileLayout
+                  ? 46
+                  : CONFIG.marquee.heightPx + 14
+                : 0;
+            const cardMaxH = Math.max(
+              isMobileLayout ? 96 : 160,
+              availItemH - marqueeReserve
+            );
+
+            if (card.scrollHeight > cardMaxH && headEl && isMobileLayout) {
+              let hFs = Number.parseFloat(getComputedStyle(headEl).fontSize);
+              while (card.scrollHeight > cardMaxH && hFs > 15) {
+                hFs -= 1;
+                headEl.style.fontSize = `${hFs}px`;
+              }
+            }
 
             if (card.scrollHeight > cardMaxH && bodyEl) {
               for (
-                let fs = CONFIG.chapterItem.bodyPx - 0.5;
-                fs >= CONFIG.chapterItem.bodyMinPx;
+                let fs = baseBodyPx - 0.5;
+                fs >= minBodyPx;
                 fs -= 0.5
               ) {
                 bodyEl.style.fontSize = `${fs}px`;
@@ -791,15 +872,24 @@ export function CompaniesChapters() {
             }
 
             if (card.scrollHeight > cardMaxH && stampEls.length) {
-              for (
-                let wVw = CONFIG.chapterItem.stampWidthVw - 0.6;
-                wVw >= 7.8;
-                wVw -= 0.6
-              ) {
-                stampEls.forEach((stEl) => {
-                  stEl.style.width = `${wVw}vw`;
-                });
-                if (card.scrollHeight <= cardMaxH) break;
+              if (isMobileLayout) {
+                for (let wPx = 80; wPx >= 64; wPx -= 4) {
+                  stampEls.forEach((stEl) => {
+                    stEl.style.width = `${wPx}px`;
+                  });
+                  if (card.scrollHeight <= cardMaxH) break;
+                }
+              } else {
+                for (
+                  let wVw = CONFIG.chapterItem.stampWidthVw - 0.6;
+                  wVw >= 7.8;
+                  wVw -= 0.6
+                ) {
+                  stampEls.forEach((stEl) => {
+                    stEl.style.width = `${wVw}vw`;
+                  });
+                  if (card.scrollHeight <= cardMaxH) break;
+                }
               }
             }
 
@@ -867,45 +957,51 @@ export function CompaniesChapters() {
         if (footprintEl) gsap.set(footprintEl, { autoAlpha: 0 });
         if (marqueeEl) gsap.set(marqueeEl, { autoAlpha: 0 });
 
-        // Sheet slide ScrollTrigger: rounded top + shadow clearing over last 15%
-        const slideTl = gsap.timeline({
-          scrollTrigger: {
-            id: "companies-sheet-slide",
-            trigger: sheet,
-            start: "top bottom",
-            end: () => `top ${CONFIG.navbarHeight}px`,
-            scrub: true,
-            invalidateOnRefresh: true,
-          },
-        });
-        slideTl
-          .fromTo(
-            sheet,
-            {
-              borderTopLeftRadius: CONFIG.sheet.topRadiusPx,
-              borderTopRightRadius: CONFIG.sheet.topRadiusPx,
-              boxShadow: CONFIG.sheet.shadow,
+        // Desktop Sheet slide ScrollTrigger: rounded top + shadow clearing over last 15%
+        if (!isMobileLayout) {
+          const slideTl = gsap.timeline({
+            scrollTrigger: {
+              id: "companies-sheet-slide",
+              trigger: sheet,
+              start: "top bottom",
+              end: () => `top ${CONFIG.navbarHeight}px`,
+              scrub: true,
+              invalidateOnRefresh: true,
             },
-            {
-              borderTopLeftRadius: CONFIG.sheet.topRadiusPx,
-              borderTopRightRadius: CONFIG.sheet.topRadiusPx,
-              boxShadow: CONFIG.sheet.shadow,
-              duration: CONFIG.sheet.radiusZeroStartFrac,
-              ease: "none",
-            },
-            0
-          )
-          .to(
-            sheet,
-            {
-              borderTopLeftRadius: 0,
-              borderTopRightRadius: 0,
-              boxShadow: CONFIG.sheet.shadowCleared,
-              duration: 1 - CONFIG.sheet.radiusZeroStartFrac,
-              ease: "none",
-            },
-            CONFIG.sheet.radiusZeroStartFrac
-          );
+          });
+          slideTl
+            .fromTo(
+              sheet,
+              {
+                borderTopLeftRadius: CONFIG.sheet.topRadiusPx,
+                borderTopRightRadius: CONFIG.sheet.topRadiusPx,
+                boxShadow: CONFIG.sheet.shadow,
+              },
+              {
+                borderTopLeftRadius: CONFIG.sheet.topRadiusPx,
+                borderTopRightRadius: CONFIG.sheet.topRadiusPx,
+                boxShadow: CONFIG.sheet.shadow,
+                duration: CONFIG.sheet.radiusZeroStartFrac,
+                ease: "none",
+              },
+              0
+            )
+            .to(
+              sheet,
+              {
+                borderTopLeftRadius: 0,
+                borderTopRightRadius: 0,
+                boxShadow: CONFIG.sheet.shadowCleared,
+                duration: 1 - CONFIG.sheet.radiusZeroStartFrac,
+                ease: "none",
+              },
+              CONFIG.sheet.radiusZeroStartFrac
+            );
+        } else {
+          gsap.set(sheet, {
+            clearProps: "borderTopLeftRadius,borderTopRightRadius,boxShadow",
+          });
+        }
 
         // Reversible Entry animation at "top 60%"
         const headerLines = gsap.utils.toArray<HTMLElement>(
@@ -966,7 +1062,9 @@ export function CompaniesChapters() {
         );
 
         ScrollTrigger.create({
-          id: "companies-entry-reveal",
+          id: isMobileLayout
+            ? "companies-entry-reveal-mobile"
+            : "companies-entry-reveal",
           trigger: sheet,
           start: CONFIG.opening.entrance.triggerStart,
           onEnter: () => {
@@ -1886,7 +1984,7 @@ export function CompaniesChapters() {
 
         tl.addLabel("start", 0);
 
-        // Segment A: 20vh introHold, then 60vh move-left (header leaves first 40%, year docks left)
+        // Segment A: 20vh introHold, then 60vh move (header leaves first 40%, year docks)
         tl.to(
           headerEl,
           {
@@ -1900,7 +1998,7 @@ export function CompaniesChapters() {
         ).to(
           yearMove,
           {
-            x: 0,
+            x: () => dockedX,
             y: () => leftCenterY,
             scale: () => targetScale,
             duration: moveLeftDurP,
@@ -1909,6 +2007,17 @@ export function CompaniesChapters() {
           },
           introHoldEndP
         );
+        if (isMobileLayout && openLabelEl) {
+          tl.to(
+            openLabelEl,
+            {
+              opacity: 0,
+              duration: moveLeftDurP * 0.45,
+              ease: "power2.out",
+            },
+            introHoldEndP
+          );
+        }
 
         // Subtle scrubbed contour parallax across the pinned sequence
         if (topoLayers.length) {
@@ -2089,9 +2198,11 @@ export function CompaniesChapters() {
         };
 
         const st = ScrollTrigger.create({
-          id: "companies-chapters-pin",
+          id: isMobileLayout
+            ? "companies-chapters-pin-mobile"
+            : "companies-chapters-pin",
           trigger: stage,
-          start: () => `top ${CONFIG.navbarHeight}px`,
+          start: () => `top ${getNavHeightPx()}px`,
           end: `+=${totalVh}%`,
           pin: true,
           pinSpacing: true,
@@ -2157,7 +2268,19 @@ export function CompaniesChapters() {
           pinStRef.current = null;
           entranceTl.kill();
 
-          // Revert split line DOM cleanly so HMR / re-mounts never double-split text
+          // Revert split line DOM & inline layout overrides cleanly
+          rightHeaders.style.marginTop = "";
+          rightItems.style.top = "";
+          yearDigits.style.fontSize = "";
+          allOdoCells.forEach((cell) => {
+            cell.style.height = "";
+          });
+          colWraps.forEach((wrap) => {
+            if (wrap) wrap.style.height = "";
+          });
+          enterDigits.forEach((ent) => {
+            ent.style.height = "";
+          });
           rightItems
             .querySelectorAll<HTMLElement>(".eitem-headline, .eitem-body")
             .forEach((el) => {
@@ -2167,7 +2290,10 @@ export function CompaniesChapters() {
             });
           itemLinesMap.clear();
         };
-      });
+      };
+
+      mm.add("(min-width: 1024px)", () => setupPinnedStage(false));
+      mm.add("(max-width: 1023px)", () => setupPinnedStage(true));
     }, sheet);
 
     return () => {
@@ -2188,227 +2314,11 @@ export function CompaniesChapters() {
     firstYearStr,
     fontsLoaded,
     getChapterForYear,
-    isDesktop,
     items,
     reducedMotion,
     segments,
     totalVh,
   ]);
-
-  // Mobile (<1024px) Era Chapters Vertical Story (no pin, no wipes, once-only reveals)
-  useEffect(() => {
-    if (isDesktop || reducedMotion || !fontsLoaded) return;
-    const root = mobileRootRef.current;
-    if (!root) return;
-
-    const ctx = gsap.context(() => {
-      const mm = gsap.matchMedia();
-
-      mm.add("(max-width: 1023px)", () => {
-        const yearCards = gsap.utils.toArray<HTMLElement>(
-          "[data-mobile-year-card]",
-          root
-        );
-
-        const lockMobileOdometers = () => {
-          yearCards.forEach((card) => {
-            const wraps = gsap.utils.toArray<HTMLElement>(
-              "[data-mob-col-wrap]",
-              card
-            );
-            const cells = gsap.utils.toArray<HTMLElement>(
-              "[data-mob-odo-cell]",
-              card
-            );
-            cells.forEach((c) => {
-              c.style.height = "";
-            });
-            wraps.forEach((w) => {
-              w.style.height = "";
-            });
-            const firstCell = cells[0];
-            const cellH = Math.max(
-              1,
-              Math.round(
-                firstCell?.offsetHeight ||
-                firstCell?.getBoundingClientRect().height ||
-                50
-              )
-            );
-            cells.forEach((c) => {
-              c.style.height = `${cellH}px`;
-            });
-            wraps.forEach((w) => {
-              w.style.height = `${cellH}px`;
-            });
-            card.dataset.mobCellH = String(cellH);
-          });
-        };
-
-        lockMobileOdometers();
-
-        yearCards.forEach((card, cardIdx) => {
-          const currYear = (card.dataset.cardYear ?? firstYearStr).padStart(
-            4,
-            "0"
-          );
-          const prevYear =
-            cardIdx > 0
-              ? (yearCards[cardIdx - 1].dataset.cardYear ?? firstYearStr).padStart(
-                4,
-                "0"
-              )
-              : "    ";
-          const digitEls = [0, 1, 2, 3].map((c) =>
-            card.querySelector<HTMLElement>(`[data-mob-digit-in="${c}"]`)
-          );
-          const changedDigits = digitEls.filter(
-            (el, c): el is HTMLElement =>
-              Boolean(el) &&
-              (cardIdx === 0 ? c >= 2 : currYear[c] !== prevYear[c])
-          );
-          const stamps = gsap.utils.toArray<HTMLElement>("[data-mob-stamp]", card);
-          const statEls = gsap.utils.toArray<HTMLElement>(
-            "[data-mob-stat-count]",
-            card
-          );
-
-          const getDropDist = () =>
-            Math.max(36, Math.round(Number(card.dataset.mobCellH || "50") * 0.68));
-
-          gsap.set(card, {
-            opacity: 0,
-            y: CONFIG.mobile.revealYOffsetPx,
-            force3D: true,
-          });
-          if (stamps.length) {
-            gsap.set(stamps, {
-              clipPath: "inset(100% 0% 0% 0%)",
-              opacity: 0,
-              force3D: true,
-            });
-          }
-          if (changedDigits.length) {
-            gsap.set(changedDigits, {
-              y: () => -getDropDist(),
-              rotation: CONFIG.timing.fallInTiltDeg,
-              opacity: 0,
-            });
-          }
-
-          const playFallingDigits = () => {
-            if (!changedDigits.length) return;
-            gsap.fromTo(
-              changedDigits,
-              {
-                y: -getDropDist(),
-                rotation: CONFIG.timing.fallInTiltDeg,
-                opacity: 0,
-              },
-              {
-                y: 0,
-                rotation: 0,
-                opacity: 1,
-                duration: CONFIG.timing.fallInDurationSec,
-                stagger: CONFIG.timing.fallInStaggerSec,
-                ease: CONFIG.timing.fallInEase,
-                overwrite: "auto",
-                force3D: true,
-              }
-            );
-          };
-
-          const tl = gsap.timeline({ paused: true });
-          tl.to(
-            card,
-            {
-              opacity: 1,
-              y: 0,
-              duration: CONFIG.mobile.revealDuration,
-              ease: CONFIG.mobile.revealEase,
-              force3D: true,
-            },
-            0
-          );
-          if (stamps.length) {
-            tl.to(
-              stamps,
-              {
-                clipPath: "inset(0% 0% 0% 0%)",
-                opacity: 1,
-                duration: CONFIG.mobile.revealDuration,
-                stagger: 0.08,
-                ease: CONFIG.mobile.revealEase,
-                force3D: true,
-              },
-              0.14
-            );
-          }
-
-          let hasRevealed = false;
-          ScrollTrigger.create({
-            trigger: card,
-            start: "top 86%",
-            onEnter: () => {
-              if (!hasRevealed) {
-                hasRevealed = true;
-                tl.play();
-                statEls.forEach((statEl) => {
-                  const parsed = parseNumericStat(
-                    statEl.dataset.mobStatCount ?? ""
-                  );
-                  if (!parsed) return;
-                  const proxy = { v: 0 };
-                  gsap.to(proxy, {
-                    v: parsed.target,
-                    duration: CONFIG.timing.statCountSec,
-                    ease: "power2.out",
-                    onUpdate: () => {
-                      statEl.textContent = formatStatCount(
-                        proxy.v,
-                        parsed.useCommas,
-                        parsed.suffix
-                      );
-                    },
-                  });
-                });
-              }
-              playFallingDigits();
-            },
-            onEnterBack: () => {
-              playFallingDigits();
-            },
-          });
-        });
-
-        let refreshTimer: number | null = null;
-        const onResize = () => {
-          lockMobileOdometers();
-          if (refreshTimer !== null) window.clearTimeout(refreshTimer);
-          refreshTimer = window.setTimeout(() => ScrollTrigger.refresh(), 200);
-        };
-        window.addEventListener("resize", onResize);
-
-        return () => {
-          if (refreshTimer !== null) window.clearTimeout(refreshTimer);
-          window.removeEventListener("resize", onResize);
-        };
-      });
-    }, root);
-
-    return () => {
-      ctx.revert();
-      ScrollTrigger.getAll().forEach((trigger) => {
-        const trigEl = trigger.vars?.trigger;
-        if (
-          trigEl instanceof Node &&
-          (trigEl === root || root.contains(trigEl))
-        ) {
-          trigger.kill();
-        }
-      });
-    };
-  }, [firstYearStr, fontsLoaded, isDesktop, reducedMotion]);
 
   const handleRailTickClick = (itemIdx: number) => {
     const st = pinStRef.current;
@@ -2424,384 +2334,7 @@ export function CompaniesChapters() {
   };
 
   // ============================================================================
-  // MOBILE (<1024px): Era-Coloured Rounded Sections (one per chapter, no pin)
-  // ============================================================================
-  if (!isDesktop) {
-    return (
-      <div
-        ref={mobileRootRef}
-        className="lg:hidden overflow-x-clip mx-auto max-w-4xl px-4 sm:px-8 pt-6 pb-20 space-y-8"
-      >
-        <p className="px-2 font-serif italic text-2xl text-[var(--color-navy)]">
-          {openingLabel}
-        </p>
-
-        {/* Footprint horizontal scroll-snap chip row */}
-        <div
-          className="flex gap-2.5 overflow-x-auto snap-x snap-mandatory pb-2 px-1"
-          aria-label="Geographic footprint"
-        >
-          {siteContent.footprint.map((st) => (
-            <div
-              key={st.name}
-              className="snap-start shrink-0 rounded-full border border-[var(--color-navy)]/20 bg-white/80 px-3.5 py-1.5 text-xs font-semibold text-[var(--color-navy)]"
-            >
-              <span>{st.name}</span>
-              <span className="ml-1.5 opacity-60">· {st.year}</span>
-            </div>
-          ))}
-        </div>
-
-        {chapters.map((ch, cIdx) => {
-          const pal = getResolvedEraPalette(ch.theme, CONFIG.ERA_WASH_MODE);
-          const vars = getEraCssVars(pal);
-          const chapterItems = items.filter((it) => {
-            const yr = parseFourDigitYear(it.year);
-            return yr !== null && getChapterForYear(yr) === cIdx;
-          });
-
-          return (
-            <section
-              key={ch.id}
-              className="relative overflow-hidden rounded-[28px] p-6 sm:p-8 space-y-8 shadow-sm"
-              style={{
-                backgroundColor: pal.bg,
-                color: pal.text,
-                ...vars,
-              }}
-            >
-              <header className="relative z-10 space-y-2 border-b border-current/15 pb-5">
-                <div
-                  className="h-[1.5px] w-12 mb-1"
-                  style={{
-                    backgroundColor:
-                      ch.id === "foundation" || ch.id === "ecosystem"
-                        ? CONFIG.chapterItem.editorialRedHex
-                        : pal.accent,
-                  }}
-                />
-                <p
-                  className="text-xs font-bold uppercase tracking-[0.2em]"
-                  style={{ color: pal.accentText }}
-                >
-                  {ch.no} / 0{chapters.length} · {ch.label}
-                </p>
-                <h3
-                  className="text-4xl sm:text-5xl font-extrabold uppercase tracking-[-0.015em] leading-[0.9]"
-                  style={{
-                    fontFamily: EDITORIAL_DISPLAY_FONT,
-                    ...NO_HYPHEN_WRAP_STYLE,
-                  }}
-                >
-                  {ch.title}
-                </h3>
-              </header>
-
-              <div className="relative z-10 space-y-10">
-                {chapterItems.map((item, yIdx) => {
-                  const yrNum = parseFourDigitYear(item.year) ?? 2011;
-                  const yrStr = String(yrNum).padStart(4, "0");
-                  const comp =
-                    item.type === "launch" && item.companyKey
-                      ? companiesMap.get(item.companyKey)
-                      : undefined;
-
-                  return (
-                    <article
-                      key={`${item.year}-${yIdx}`}
-                      data-mobile-year-card
-                      data-card-year={yrStr}
-                      className={`md:grid md:grid-cols-12 md:gap-8 md:items-start space-y-4 md:space-y-0 ${yIdx > 0 ? "pt-6 border-t border-current/10" : ""
-                        }`}
-                    >
-                      <div className="md:col-span-5">
-                        {/* Outlined "20" + Solid falling last two digits */}
-                        {reducedMotion ? (
-                          <p
-                            className="font-extrabold tracking-[-0.02em] leading-none"
-                            style={{
-                              fontFamily: EDITORIAL_DISPLAY_FONT,
-                              fontSize: CONFIG.mobile.yearFontClamp,
-                            }}
-                          >
-                            <span
-                              style={{
-                                WebkitTextStroke: `2px ${pal.outline}`,
-                                color: "transparent",
-                              }}
-                            >
-                              {item.year.slice(0, 2)}
-                            </span>
-                            <span style={{ color: pal.accent }}>
-                              {item.year.slice(2)}
-                            </span>
-                          </p>
-                        ) : (
-                          <div
-                            aria-label={item.year}
-                            className="inline-flex items-center font-extrabold tracking-[-0.02em] select-none"
-                            style={{
-                              fontFamily: EDITORIAL_DISPLAY_FONT,
-                              fontSize: CONFIG.mobile.yearFontClamp,
-                              lineHeight: 1,
-                            }}
-                          >
-                            {[0, 1, 2, 3].map((cIdx) => {
-                              const digitChar = yrStr[cIdx] ?? "0";
-                              const isOutline = cIdx < 2;
-                              return (
-                                <span
-                                  key={cIdx}
-                                  data-mob-col-wrap
-                                  className="relative overflow-visible inline-flex items-center justify-center"
-                                  style={
-                                    isOutline
-                                      ? {
-                                        WebkitTextStroke: `2px ${pal.outline}`,
-                                        color: "transparent",
-                                      }
-                                      : { color: pal.accent }
-                                  }
-                                >
-                                  <span
-                                    data-mob-odo-cell
-                                    aria-hidden="true"
-                                    className="invisible pointer-events-none select-none flex items-center justify-center leading-none"
-                                  >
-                                    {digitChar}
-                                  </span>
-                                  <span
-                                    data-mob-digit-in={cIdx}
-                                    className="absolute inset-0 flex items-center justify-center leading-none"
-                                  >
-                                    {digitChar}
-                                  </span>
-                                </span>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="md:col-span-7 space-y-3">
-                        <span
-                          className="inline-block rounded-full border border-current/25 px-3 py-1 font-serif italic text-base"
-                          style={{ color: pal.accentText }}
-                        >
-                          {getDisplayDateLabel(item)}
-                        </span>
-
-                        <h4
-                          className="text-2xl font-extrabold uppercase tracking-tight leading-[1.02]"
-                          style={NO_HYPHEN_WRAP_STYLE}
-                        >
-                          {item.headline}
-                        </h4>
-
-                        <p
-                          className="text-base leading-[1.6]"
-                          style={{
-                            borderLeft:
-                              cIdx === 1 || cIdx === 4
-                                ? `2px solid ${pal.accent}`
-                                : undefined,
-                            paddingLeft:
-                              cIdx === 1 || cIdx === 4 ? "0.9rem" : undefined,
-                            ...NO_HYPHEN_WRAP_STYLE,
-                          }}
-                        >
-                          {item.body}
-                        </p>
-
-                        {item.stats && item.stats.length > 0 && (
-                          <div className="flex flex-wrap gap-6 pt-1">
-                            {item.stats.map((st, sIdx) => (
-                              <div key={sIdx}>
-                                <p
-                                  data-mob-stat-count={
-                                    reducedMotion ? undefined : st.value
-                                  }
-                                  className="text-4xl font-extrabold leading-none"
-                                  style={{
-                                    fontFamily: EDITORIAL_DISPLAY_FONT,
-                                    color: pal.accentText,
-                                  }}
-                                >
-                                  {st.value}
-                                </p>
-                                <p className="mt-1 text-xs font-medium opacity-90">
-                                  {st.label}
-                                </p>
-                              </div>
-                            ))}
-                          </div>
-                        )}
-
-                        {item.badges && item.badges.length > 0 && (
-                          <div className="flex flex-wrap gap-2 pt-1">
-                            {item.badges.map((badge) => (
-                              <span
-                                key={badge}
-                                className="rounded-full px-3 py-1 text-xs font-semibold"
-                                style={{
-                                  border: `1px solid color-mix(in srgb, ${pal.accent} 45%, transparent)`,
-                                  color: pal.accentText,
-                                }}
-                              >
-                                {badge}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                        {/* Launch year: white rounded logo card + Visit website button inline */}
-                        {item.type === "launch" && comp && (
-                          <div className="flex flex-wrap items-center gap-4 pt-2">
-                            <div className="rounded-2xl bg-white p-3.5 shadow-sm">
-                              <div className="relative h-10 w-[170px]">
-                                <Image
-                                  src={comp.logo}
-                                  alt={`${comp.name} logo`}
-                                  fill
-                                  sizes="170px"
-                                  className="object-contain object-left"
-                                />
-                              </div>
-                            </div>
-                            <a
-                              href={comp.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#0B1F3A] shadow-sm"
-                            >
-                              <span>{siteContent.companiesSection.visitLabel}</span>
-                              <span aria-hidden="true">↗</span>
-                            </a>
-                          </div>
-                        )}
-
-                        {/* Chapter 3 photo stamps */}
-                        {item.stamps && item.stamps.length > 0 && (
-                          <div className="grid grid-cols-2 gap-3 pt-2">
-                            {item.stamps.slice(0, 2).map((stamp, sIdx) => {
-                              const stampFrame =
-                                cIdx === 2
-                                  ? sIdx === 0
-                                    ? "#FDE68A"
-                                    : "#FFFFFF"
-                                  : sIdx === 0
-                                    ? CONFIG.chapterItem.editorialRedHex
-                                    : pal.accent;
-                              return (
-                                <figure key={sIdx} data-mob-stamp>
-                                  <div
-                                    className="relative aspect-[4/3] w-full overflow-hidden bg-white p-1 shadow-sm"
-                                    style={{
-                                      border: `${CONFIG.chapterItem.stampBorderPx}px solid ${stampFrame}`,
-                                      borderRadius: `${CONFIG.chapterItem.stampRadiusPx}px`,
-                                    }}
-                                  >
-                                    <div className="relative h-full w-full overflow-hidden rounded-[3px]">
-                                      <Image
-                                        src={stamp.src}
-                                        alt={stamp.alt}
-                                        fill
-                                        sizes="(max-width: 1024px) 42vw"
-                                        className="object-cover"
-                                      />
-                                    </div>
-                                  </div>
-                                  <figcaption className="mt-1 text-[11px] font-semibold uppercase tracking-[0.08em] opacity-90">
-                                    {stamp.caption}
-                                  </figcaption>
-                                </figure>
-                              );
-                            })}
-                          </div>
-                        )}
-
-                        {/* Ecosystem 2026: 2x2 grid of 4 white logo tiles */}
-                        {item.type === "ecosystem" && (
-                          <div className="grid grid-cols-2 gap-3 pt-3">
-                            {siteContent.companies.map((c) => (
-                              <a
-                                key={c.id}
-                                href={c.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="rounded-xl bg-white p-3.5 flex items-center justify-between gap-2 shadow-sm text-[#0B1F3A]"
-                                style={{
-                                  borderBottom: "none",
-                                  paddingBottom: "17px",
-                                }}
-                              >
-                                <div className="relative h-9 w-full">
-                                  <Image
-                                    src={c.logo}
-                                    alt={`${c.name} logo`}
-                                    fill
-                                    sizes="150px"
-                                    className="object-contain object-left"
-                                  />
-                                </div>
-                                <span aria-hidden="true" className="text-xs font-bold shrink-0">
-                                  ↗
-                                </span>
-                              </a>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    </article>
-                  );
-                })}
-              </div>
-
-              {/* Chapter 3 mobile marquee */}
-              {ch.marqueeBadges && ch.marqueeBadges.length > 0 && (
-                <div className="overflow-hidden border-t border-current/15 pt-4 space-y-2 [&:hover_.animate-marquee-left]:[animation-play-state:paused] [&:hover_.animate-marquee-right]:[animation-play-state:paused]">
-                  {[0, 1].map((row) => (
-                    <div key={row} className="overflow-hidden">
-                      <div
-                        className={`flex w-max ${row === 0
-                            ? "animate-marquee-left"
-                            : "animate-marquee-right"
-                          }`}
-                      >
-                        {[0, 1].map((dup) => (
-                          <div
-                            key={dup}
-                            className="flex shrink-0 items-center gap-4 pr-4"
-                          >
-                            {ch.marqueeBadges!.map((badge, bIdx) => (
-                              <span
-                                key={`${dup}-${bIdx}`}
-                                className="inline-flex items-center gap-4 text-[13px] font-semibold uppercase tracking-[0.12em] whitespace-nowrap"
-                              >
-                                <span>{badge}</span>
-                                <span
-                                  aria-hidden="true"
-                                  className="inline-block h-1.5 w-1.5 rotate-45"
-                                  style={{ backgroundColor: pal.accent }}
-                                />
-                              </span>
-                            ))}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </section>
-          );
-        })}
-      </div>
-    );
-  }
-
-  // ============================================================================
-  // DESKTOP REDUCED MOTION (>=1024px): Static, all chapters visible immediately
+  // REDUCED MOTION: Static, all chapters visible immediately
   // ============================================================================
   if (reducedMotion) {
     return (
@@ -2987,21 +2520,16 @@ export function CompaniesChapters() {
     <div
       ref={sheetRef}
       id="companies-sheet"
-      className="relative z-20 w-full overflow-hidden"
+      className="relative z-20 w-full overflow-hidden mt-0 lg:-mt-[100svh] rounded-none lg:rounded-t-[32px] lg:shadow-[0_-24px_60px_-30px_rgba(11,31,58,0.35)]"
       style={{
-        marginTop: CONFIG.sheet.marginTop,
         backgroundColor: initialPalette.bg,
-        borderTopLeftRadius: `${CONFIG.sheet.topRadiusPx}px`,
-        borderTopRightRadius: `${CONFIG.sheet.topRadiusPx}px`,
-        boxShadow: CONFIG.sheet.shadow,
       }}
     >
       <div
         ref={stageRef}
         id="companies-chapters-stage"
-        className="relative w-full overflow-hidden"
+        className="relative w-full overflow-hidden h-[calc(100vh-56px)] md:h-[calc(100vh-64px)] supports-[height:100svh]:h-[calc(100svh-56px)] md:supports-[height:100svh]:h-[calc(100svh-64px)]"
         style={{
-          height: `calc(100svh - ${CONFIG.navbarHeight}px)`,
           backgroundColor: initialPalette.bg,
           ...initialEraVars,
         }}
@@ -3077,17 +2605,16 @@ export function CompaniesChapters() {
           {/* Opening Ring Pulse behind giant 2011 */}
           <div
             aria-hidden="true"
-            className="open-ring-pulse pointer-events-none absolute left-1/2 top-0 z-[12] h-[36vw] w-[36vw] max-h-[480px] max-w-[480px] rounded-full border-2 will-change-transform"
+            className="open-ring-pulse pointer-events-none absolute left-1/2 top-0 z-[12] h-[56vw] w-[56vw] lg:h-[36vw] lg:w-[36vw] max-h-[480px] max-w-[480px] rounded-full border-2 will-change-transform"
             style={{ borderColor: "var(--era-accent)", opacity: 0 }}
           />
 
           {/* Centered Intro Header Block inside pinned stage */}
           <div
             ref={headerRef}
-            className="relative z-20 mx-auto max-w-4xl px-6 sm:px-10 pb-2 text-center will-change-transform"
-            style={{ paddingTop: `${CONFIG.header.paddingTopVh}vh` }}
+            className="relative z-20 mx-auto max-w-4xl px-5 sm:px-10 pt-[3vh] lg:pt-[6vh] pb-2 text-center will-change-transform"
           >
-            <div className="mx-auto max-w-3xl space-y-3 text-center">
+            <div className="mx-auto max-w-3xl space-y-2 lg:space-y-3 text-center">
               <div className="overflow-hidden">
                 <p className="entry-header-line text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-green)]">
                   {siteContent.companiesSection.eyebrow}
@@ -3096,40 +2623,37 @@ export function CompaniesChapters() {
               <div className="overflow-hidden">
                 <h2
                   id="companies-heading"
-                  className="entry-header-line text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[var(--color-navy)] leading-[1.05]"
+                  className="entry-header-line text-3xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[var(--color-navy)] leading-[1.05]"
                 >
                   {siteContent.companiesSection.title}
                 </h2>
               </div>
               <div className="overflow-hidden">
-                <p className="entry-header-line mx-auto max-w-2xl text-base sm:text-lg text-[var(--color-navy-muted)] leading-relaxed">
+                <p className="entry-header-line mx-auto max-w-2xl text-sm sm:text-base lg:text-lg text-[var(--color-navy-muted)] leading-relaxed">
                   {siteContent.companiesSection.subtitle}
                 </p>
               </div>
             </div>
           </div>
 
-          {/* Main 12-Column Scene Grid (above bottom rail & marquee lane) */}
-          <div
-            className="absolute inset-x-0 top-0 z-20 grid grid-cols-12 px-[3vw]"
-            style={{ height: `calc(100% - ${railBottomInset}px)` }}
-          >
+          {/* Main Responsive Scene Grid (stacked on mobile, 12-col split on desktop) */}
+          <div className="absolute inset-x-0 top-0 bottom-[48px] lg:bottom-[70px] z-20 flex flex-col lg:grid lg:grid-cols-12 px-5 sm:px-6 lg:px-[3vw]">
             <div
               ref={leftSlotRef}
               data-slot="chapter-year"
-              className="col-start-1 col-span-6 h-full relative"
+              className="hidden lg:block lg:col-start-1 lg:col-span-6 h-full relative"
             />
 
-            {/* Right Area (Cols 7-12): Stacked Chapter Header + Time-Swapped Items */}
+            {/* Right / Content Area: Stacked Chapter Header + Time-Swapped Items */}
             <div
               ref={rightSlotRef}
               data-slot="chapter-content"
-              className="col-start-7 col-span-6 h-full relative"
+              className="relative flex-1 lg:col-start-7 lg:col-span-6 h-full"
             >
-              {/* Chapter Titles Container (Cols 7-12 top band) */}
+              {/* Chapter Titles Container */}
               <div
                 ref={rightHeadersRef}
-                className="relative z-20 pt-5 pr-[1vw] min-h-[96px]"
+                className="relative z-20 pt-0 lg:pt-5 pr-0 lg:pr-[1vw] min-h-0 lg:min-h-[96px]"
               >
                 {chapters.map((ch, cIdx) => {
                   const chPal = getResolvedEraPalette(
@@ -3140,14 +2664,12 @@ export function CompaniesChapters() {
                     <div
                       key={ch.id}
                       data-era-ch-header={cIdx}
-                      className="space-y-1.5"
-                      style={{
-                        position: cIdx === 0 ? "relative" : "absolute",
-                        top: cIdx === 0 ? undefined : "1.25rem",
-                        left: 0,
-                        right: "1vw",
-                        opacity: 0,
-                      }}
+                      className={`space-y-1 lg:space-y-1.5 ${
+                        cIdx === 0
+                          ? "relative"
+                          : "absolute top-0 lg:top-5 left-0 right-0 lg:right-[1vw]"
+                      }`}
+                      style={{ opacity: 0 }}
                     >
                       <div
                         className="mb-2 h-[1.5px] w-14"
@@ -3183,7 +2705,7 @@ export function CompaniesChapters() {
               {/* Active Year Copy Container (below chapter title, clear of bottom marquee/rail) */}
               <div
                 ref={rightItemsRef}
-                className="absolute inset-x-0 bottom-3 z-20 pr-[1vw] overflow-visible"
+                className="absolute inset-x-0 bottom-2 lg:bottom-3 z-20 pr-0 lg:pr-[1vw] overflow-visible"
               >
                 {items.map((item, idx) => {
                   const chIdx = getChapterForYear(
@@ -3213,9 +2735,9 @@ export function CompaniesChapters() {
                           : "4px",
                       }}
                     >
-                      <div className="eitem-copy-box space-y-2.5">
+                      <div className="eitem-copy-box space-y-1.5 lg:space-y-2.5">
                         <span
-                          className="eitem-extra inline-block rounded-full px-3 py-1 font-serif italic text-lg leading-none"
+                          className="eitem-extra inline-block rounded-full px-2.5 py-0.5 font-serif italic text-sm lg:px-3 lg:py-1 lg:text-lg leading-none"
                           style={{
                             border: `1px solid color-mix(in srgb, ${chPal.accent} 45%, transparent)`,
                             color: chPal.accentText,
@@ -3269,10 +2791,9 @@ export function CompaniesChapters() {
                               <div key={sIdx} className="min-w-0">
                                 <p
                                   data-stat-count={st.value}
-                                  className="font-extrabold tracking-[-0.01em] leading-none"
+                                  className="font-extrabold tracking-[-0.01em] leading-none text-[1.65rem] sm:text-[2.1rem] lg:text-[2.5rem]"
                                   style={{
                                     fontFamily: EDITORIAL_DISPLAY_FONT,
-                                    fontSize: CONFIG.chapterItem.statValuePx,
                                     color: chPal.accentText,
                                   }}
                                 >
@@ -3308,9 +2829,9 @@ export function CompaniesChapters() {
 
                         {/* Inline Launch Logo Card + Visit Website button under body (no coloured panel) */}
                         {item.type === "launch" && comp && (
-                          <div className="eitem-extra flex flex-wrap items-center gap-4 pt-2">
-                            <div className="rounded-2xl bg-white px-4 py-3 shadow-md">
-                              <div className="relative h-10 w-[180px]">
+                          <div className="eitem-extra flex flex-wrap items-center gap-3 lg:gap-4 pt-1 lg:pt-2">
+                            <div className="rounded-xl lg:rounded-2xl bg-white px-3 py-2 lg:px-4 lg:py-3 shadow-md">
+                              <div className="relative h-8 w-[140px] lg:h-10 lg:w-[180px]">
                                 <Image
                                   src={comp.logo}
                                   alt={`${comp.name} logo`}
@@ -3324,7 +2845,7 @@ export function CompaniesChapters() {
                               href={comp.url}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold shadow-sm transition-transform duration-200 hover:-translate-y-0.5"
+                              className="inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs lg:px-5 lg:py-2.5 lg:text-sm font-semibold shadow-sm transition-transform duration-200 hover:-translate-y-0.5"
                               style={{
                                 backgroundColor: chPal.isDeep
                                   ? chPal.accent
@@ -3340,7 +2861,7 @@ export function CompaniesChapters() {
 
                         {/* 2026 Ecosystem 2x2 grid of 4 white logo tiles */}
                         {item.type === "ecosystem" && (
-                          <div className="grid grid-cols-2 gap-3 pt-2">
+                          <div className="grid grid-cols-2 gap-2 lg:gap-3 pt-1 lg:pt-2">
                             {siteContent.companies.map((c) => (
                               <a
                                 key={c.id}
@@ -3348,13 +2869,13 @@ export function CompaniesChapters() {
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 aria-label={`${c.name} — ${siteContent.companiesSection.visitLabel}`}
-                                className="eco-logo-tile group rounded-xl bg-white p-3.5 flex items-center justify-between gap-2 shadow-sm text-[#0B1F3A] transition-transform duration-200 hover:-translate-y-0.5"
+                                className="eco-logo-tile group rounded-xl bg-white p-2.5 lg:p-3.5 flex items-center justify-between gap-2 shadow-sm text-[#0B1F3A] transition-transform duration-200 hover:-translate-y-0.5"
                                 style={{
                                   borderBottom: "none",
                                   paddingBottom: "17px",
                                 }}
                               >
-                                <div className="relative h-9 w-full max-w-[155px]">
+                                <div className="relative h-7 lg:h-9 w-full max-w-[155px]">
                                   <Image
                                     src={c.logo}
                                     alt={`${c.name} logo`}
@@ -3377,7 +2898,7 @@ export function CompaniesChapters() {
 
                       {/* Framed Photo Stamps below copy block (may bleed slightly left across giant year, never overlaps copy) */}
                       {item.stamps && item.stamps.length > 0 && (
-                        <div className="-ml-[2.5vw] flex items-start gap-4 pt-3">
+                        <div className="ml-0 lg:-ml-[2.5vw] flex items-start gap-3 lg:gap-4 pt-2 lg:pt-3">
                           {item.stamps.slice(0, 2).map((stamp, sIdx) => {
                             const stampFrameColor =
                               chIdx === 2
@@ -3439,9 +2960,9 @@ export function CompaniesChapters() {
             className="pointer-events-none absolute top-0 z-20 will-change-transform"
             style={{ left: `${CONFIG.opening.leftPaddingVw}vw` }}
           >
-            <div className="overflow-hidden mb-3">
+            <div className="overflow-hidden mb-1.5 lg:mb-3">
               <p
-                className="open-year-label text-center font-serif italic text-2xl xl:text-3xl will-change-transform"
+                className="open-year-label text-center font-serif italic text-lg sm:text-2xl xl:text-3xl will-change-transform"
                 style={{ color: "var(--era-text)" }}
               >
                 {openingLabel}
@@ -3451,7 +2972,7 @@ export function CompaniesChapters() {
             <div
               ref={yearDigitsRef}
               aria-hidden="true"
-              className="inline-flex items-center select-none font-extrabold"
+              className="inline-flex items-center select-none font-extrabold [--era-outline-stroke:1.75px] lg:[--era-outline-stroke:3px]"
               style={{
                 fontFamily: EDITORIAL_DISPLAY_FONT,
                 lineHeight: 1,
@@ -3471,7 +2992,8 @@ export function CompaniesChapters() {
                     style={
                       isOutline
                         ? {
-                          WebkitTextStroke: `${CONFIG.opening.outlineStrokePx}px var(--era-outline)`,
+                          WebkitTextStroke:
+                            "var(--era-outline-stroke, 3px) var(--era-outline)",
                           color: "transparent",
                         }
                         : { color: "var(--era-accent)" }
@@ -3514,10 +3036,10 @@ export function CompaniesChapters() {
             </div>
           </div>
 
-          {/* Footprint Trail (Bottom-Left above rail, visible from Chapter 2 onward) */}
+          {/* Footprint Trail (Bottom-Left above rail on desktop, visible from Chapter 2 onward) */}
           <div
             ref={footprintRef}
-            className="pointer-events-none absolute left-[3vw] z-25 w-[40vw]"
+            className="hidden lg:block pointer-events-none absolute left-[3vw] z-25 w-[40vw]"
             style={{
               bottom: `${railBottomInset + 8}px`,
               height: `${CONFIG.footprint.heightPx}px`,
@@ -3576,12 +3098,8 @@ export function CompaniesChapters() {
           {marqueeBadges.length > 0 && (
             <div
               ref={marqueeRef}
-              className="absolute right-[3vw] left-[46vw] z-25 overflow-hidden [&:hover_.animate-marquee-left]:[animation-play-state:paused] [&:hover_.animate-marquee-right]:[animation-play-state:paused]"
-              style={{
-                bottom: `${railBottomInset + 6}px`,
-                height: `${CONFIG.marquee.heightPx}px`,
-                opacity: 0,
-              }}
+              className="absolute left-5 right-5 lg:left-[46vw] lg:right-[3vw] bottom-[50px] lg:bottom-[76px] h-[40px] lg:h-[54px] z-25 overflow-hidden [&:hover_.animate-marquee-left]:[animation-play-state:paused] [&:hover_.animate-marquee-right]:[animation-play-state:paused]"
+              style={{ opacity: 0 }}
             >
               <div className="flex flex-col justify-center gap-1.5 h-full">
                 {[0, 1].map((row) => (
@@ -3647,14 +3165,11 @@ export function CompaniesChapters() {
                     "linear-gradient(to top, rgba(11,31,58,0.82) 0%, rgba(11,31,58,0) 100%)",
                 }}
               />
-              <div
-                className="absolute left-[4vw] z-10 text-white"
-                style={{ bottom: `${railBottomInset + 24}px` }}
-              >
+              <div className="absolute left-5 lg:left-[4vw] bottom-[62px] lg:bottom-[94px] z-10 text-white">
                 <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#FFB066]">
                   {chapters[2].break.year}
                 </p>
-                <p className="mt-1 text-2xl xl:text-3xl font-bold tracking-tight">
+                <p className="mt-1 text-lg sm:text-2xl xl:text-3xl font-bold tracking-tight">
                   {chapters[2].break.caption}
                 </p>
               </div>
@@ -3665,11 +3180,7 @@ export function CompaniesChapters() {
           {CONFIG.ENABLE_RAIL && (
             <nav
               aria-label={siteContent.companiesSection.title}
-              className="absolute inset-x-0 bottom-0 z-40 flex items-center"
-              style={{
-                height: `${CONFIG.rail.heightPx}px`,
-                paddingInline: `${CONFIG.rail.sidePaddingVw}vw`,
-              }}
+              className="absolute inset-x-0 bottom-0 z-40 flex items-center h-[46px] lg:h-[56px] px-3 sm:px-5 lg:px-[3vw]"
             >
               <div className="relative w-full h-full flex flex-col justify-center">
                 {/* 7 Era-Coloured Track Segments + ScaleX Active Fill */}
@@ -3714,14 +3225,12 @@ export function CompaniesChapters() {
                         key={`${item.year}-${idx}`}
                         type="button"
                         onClick={() => handleRailTickClick(idx)}
-                        className="group flex flex-col items-center gap-1 focus:outline-none cursor-pointer"
+                        className="group relative flex flex-col items-center gap-1 focus:outline-none cursor-pointer before:content-[''] before:absolute before:-inset-y-3 before:-inset-x-1 lg:before:hidden"
                         aria-current={isActive ? "step" : undefined}
                       >
                         <span
-                          className="block rounded-full transition-transform duration-200"
+                          className="block rounded-full transition-transform duration-200 w-[7px] h-[7px] lg:w-[9px] lg:h-[9px]"
                           style={{
-                            width: `${CONFIG.rail.dotSizePx}px`,
-                            height: `${CONFIG.rail.dotSizePx}px`,
                             backgroundColor: isActive
                               ? tickPal.accent
                               : "var(--era-bg)",
@@ -3731,15 +3240,19 @@ export function CompaniesChapters() {
                           }}
                         />
                         <span
-                          className="leading-none whitespace-nowrap"
+                          className="leading-none whitespace-nowrap text-[9px] sm:text-[11px] lg:text-[12px]"
                           style={{
-                            fontSize: `${CONFIG.rail.labelPx}px`,
                             fontWeight: isActive ? 700 : 500,
                             color: "var(--era-text)",
                             opacity: isActive ? 1 : 0.72,
                           }}
                         >
-                          {getRailTickLabel(item)}
+                          <span className="sm:hidden">
+                            {getRailTickLabel(item).replace(/^20/, "'")}
+                          </span>
+                          <span className="hidden sm:inline">
+                            {getRailTickLabel(item)}
+                          </span>
                         </span>
                       </button>
                     );

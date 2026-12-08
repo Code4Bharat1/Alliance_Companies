@@ -22,9 +22,7 @@ export function Statement() {
     const headline = headlineRef.current;
     if (!headline || prefersReducedMotion()) return;
 
-    const mm = gsap.matchMedia();
-
-    mm.add("(min-width: 1024px)", () => {
+    const ctx = gsap.context(() => {
       const words = headline.querySelectorAll<HTMLElement>(".split-word");
       if (!words.length) return;
 
@@ -49,30 +47,7 @@ export function Statement() {
           },
         }
       );
-    });
-
-    mm.add("(max-width: 1023px)", () => {
-      const words = headline.querySelectorAll<HTMLElement>(".split-word");
-      if (!words.length) return;
-
-      gsap.fromTo(
-        words,
-        { opacity: 0.22 },
-        {
-          opacity: 1,
-          duration: 0.5,
-          stagger: 0.04,
-          ease: "none",
-          scrollTrigger: {
-            trigger: headline,
-            start: "top 85%",
-            end: "bottom 55%",
-            scrub: 0.6,
-            invalidateOnRefresh: true,
-          },
-        }
-      );
-    });
+    }, headline);
 
     let cancelled = false;
     if (document.fonts && document.fonts.ready) {
@@ -83,7 +58,7 @@ export function Statement() {
 
     return () => {
       cancelled = true;
-      mm.revert();
+      ctx.revert();
     };
   }, []);
 
@@ -132,7 +107,7 @@ export function Statement() {
         <div id="statement-heading" ref={headlineRef}>
           <SplitText
             lines={siteContent.statement.lines}
-            className="text-[clamp(2rem,5.2vw,4.5rem)] leading-[1.08] tracking-tight"
+            className="text-[clamp(1.5rem,6vw,3.5rem)] lg:text-[clamp(2rem,5.2vw,4.5rem)] leading-[1.1] lg:leading-[1.08] tracking-tight"
           />
         </div>
 

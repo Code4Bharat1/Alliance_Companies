@@ -58,7 +58,7 @@ export default function RootLayout({
       lang="en"
       className={`${satoshi.variable} ${instrumentSerif.variable} ${montserrat.variable} ${barlowCondensed.variable}`}
     >
-      <body className="min-h-screen text-[var(--color-navy)] font-sans antialiased">
+      <body className="min-h-screen supports-[min-height:100svh]:min-h-[100svh] text-[var(--color-navy)] font-sans antialiased">
         <ScrollReset />
         {children}
       </body>
