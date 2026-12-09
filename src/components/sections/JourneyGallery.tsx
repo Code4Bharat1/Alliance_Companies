@@ -259,6 +259,276 @@ const MOBILE_TIMELINE_ACCENTS = [
   },
 ] as const;
 
+interface JourneyFinalStatSpec {
+  value: number;
+  suffix: string;
+  useCommas: boolean;
+  label: string;
+  accent: string;
+}
+
+const JOURNEY_FINAL_STATS: readonly JourneyFinalStatSpec[] = [
+  {
+    value: 15,
+    suffix: "",
+    useCommas: false,
+    label: "years of journey",
+    accent: "#FFC76A",
+  },
+  {
+    value: 4,
+    suffix: "",
+    useCommas: false,
+    label: "verticals",
+    accent: "#BFF0C9",
+  },
+  {
+    value: 23000,
+    suffix: "+",
+    useCommas: true,
+    label: "Smart Board installations",
+    accent: "#FFC76A",
+  },
+  {
+    value: 2213,
+    suffix: "",
+    useCommas: true,
+    label: "schools",
+    accent: "#BFF0C9",
+  },
+  {
+    value: 5,
+    suffix: "",
+    useCommas: false,
+    label: "states",
+    accent: "#FFC76A",
+  },
+] as const;
+
+function formatJourneyStat(
+  val: number,
+  useCommas: boolean,
+  suffix: string
+): string {
+  const rounded = Math.round(val);
+  const numText = useCommas
+    ? rounded.toLocaleString("en-US")
+    : String(rounded);
+  return `${numText}${suffix}`;
+}
+
+function FinalStatsBar({ reducedMotion }: { reducedMotion: boolean }) {
+  return (
+    <div
+      className="w-full rounded-none shadow-[0_-8px_24px_rgba(21,101,168,0.18)]"
+      style={{
+        background:
+          "linear-gradient(90deg, var(--stats-blue-start) 0%, var(--stats-blue-end) 100%)",
+        padding: "28px clamp(16px, 4vw, 64px)",
+      }}
+    >
+      <div className="mx-auto w-full grid grid-cols-2 gap-y-5 gap-x-3 md:grid-cols-5 md:gap-0 md:divide-x md:divide-white/35">
+        {JOURNEY_FINAL_STATS.map((stat, idx) => (
+          <div
+            key={stat.label}
+            className={`flex flex-col items-center justify-center text-center px-2 ${
+              idx === 4 ? "col-span-2 md:col-span-1" : ""
+            }`}
+          >
+            <p
+              data-journey-stat-idx={idx}
+              className="font-sans font-bold tracking-tight leading-[1.05] text-[clamp(28px,8vw,40px)] md:text-[clamp(32px,3.4vw,58px)]"
+              style={{ color: "#FFFFFF" }}
+            >
+              {reducedMotion
+                ? formatJourneyStat(stat.value, stat.useCommas, stat.suffix)
+                : "0"}
+            </p>
+            <p
+              className="mt-1 font-medium text-[clamp(12px,3.2vw,14px)] md:text-[clamp(12px,1vw,17px)] leading-snug"
+              style={{ color: "rgba(255, 255, 255, 0.92)" }}
+            >
+              {stat.label}
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+interface StatsBarControllerOptions {
+  barEl: HTMLElement;
+  reducedMotion: boolean;
+  entranceTrigger: {
+    trigger: HTMLElement;
+    start: ScrollTrigger.Vars["start"];
+  };
+  activeTrigger: {
+    trigger: HTMLElement;
+    start: ScrollTrigger.Vars["start"];
+    end: ScrollTrigger.Vars["end"];
+  };
+}
+
+function attachStatsBarController({
+  barEl,
+  reducedMotion,
+  entranceTrigger,
+  activeTrigger,
+}: StatsBarControllerOptions): () => void {
+  const statNumEls = gsap.utils.toArray<HTMLElement>(
+    "[data-journey-stat-idx]",
+    barEl
+  );
+
+  if (reducedMotion) {
+    gsap.set(barEl, { y: 0, opacity: 1 });
+    statNumEls.forEach((el, idx) => {
+      const spec = JOURNEY_FINAL_STATS[idx];
+      if (!spec) return;
+      gsap.set(el, { color: "#FFFFFF" });
+      el.textContent = formatJourneyStat(
+        spec.value,
+        spec.useCommas,
+        spec.suffix
+      );
+    });
+    return () => {};
+  }
+
+  gsap.set(barEl, { y: 40, opacity: 0, force3D: true });
+  statNumEls.forEach((el) => {
+    gsap.set(el, { color: "#FFFFFF" });
+    el.textContent = "0";
+  });
+
+  const enterTl = gsap.timeline({ paused: true });
+  enterTl.fromTo(
+    barEl,
+    { y: 40, opacity: 0 },
+    {
+      y: 0,
+      opacity: 1,
+      duration: 0.65,
+      ease: "power2.out",
+      force3D: true,
+      clearProps: "transform",
+    },
+    0
+  );
+
+  statNumEls.forEach((el, idx) => {
+    const spec = JOURNEY_FINAL_STATS[idx];
+    if (!spec) return;
+    const counter = { v: 0 };
+    enterTl.to(
+      counter,
+      {
+        v: spec.value,
+        duration: 1.2,
+        ease: "power2.out",
+        onUpdate: () => {
+          el.textContent = formatJourneyStat(
+            counter.v,
+            spec.useCommas,
+            spec.suffix
+          );
+        },
+      },
+      idx * 0.05
+    );
+  });
+
+  const entranceSt = ScrollTrigger.create({
+    trigger: entranceTrigger.trigger,
+    start: entranceTrigger.start,
+    once: true,
+    invalidateOnRefresh: true,
+    onEnter: () => enterTl.play(),
+    onRefresh: (self) => {
+      if (self.progress > 0 || self.isActive) enterTl.play();
+    },
+  });
+
+  let isInView = false;
+  let resetCall: gsap.core.Tween | null = null;
+
+  const resetToWhite = () => {
+    resetCall = null;
+    statNumEls.forEach((el, idx) => {
+      gsap.to(el, {
+        color: "#FFFFFF",
+        duration: 0.5,
+        delay: idx * 0.04,
+        ease: "power2.out",
+        overwrite: "auto",
+      });
+    });
+  };
+
+  const handleScrollEnd = () => {
+    if (resetCall) {
+      resetCall.kill();
+      resetCall = null;
+    }
+    resetToWhite();
+  };
+
+  const activeSt = ScrollTrigger.create({
+    trigger: activeTrigger.trigger,
+    start: activeTrigger.start,
+    end: activeTrigger.end,
+    invalidateOnRefresh: true,
+    onToggle: (self) => {
+      isInView = self.isActive;
+      if (!self.isActive) {
+        handleScrollEnd();
+      }
+    },
+    onUpdate: (self) => {
+      if (!isInView && !self.isActive) return;
+      const velocity = Math.abs(self.getVelocity());
+      if (velocity < 8) return;
+
+      const strength = gsap.utils.clamp(0, 1, velocity / 1500);
+      statNumEls.forEach((el, idx) => {
+        const spec = JOURNEY_FINAL_STATS[idx];
+        if (!spec) return;
+        const mixedColor = gsap.utils.interpolate(
+          "#FFFFFF",
+          spec.accent,
+          strength
+        );
+        gsap.to(el, {
+          color: mixedColor,
+          duration: 0.25 + idx * 0.045,
+          ease: "power1.out",
+          overwrite: "auto",
+        });
+      });
+
+      if (resetCall) {
+        resetCall.kill();
+      }
+      resetCall = gsap.delayedCall(0.25, resetToWhite);
+    },
+  });
+
+  ScrollTrigger.addEventListener("scrollEnd", handleScrollEnd);
+
+  return () => {
+    ScrollTrigger.removeEventListener("scrollEnd", handleScrollEnd);
+    if (resetCall) {
+      resetCall.kill();
+      resetCall = null;
+    }
+    entranceSt.kill();
+    activeSt.kill();
+    enterTl.kill();
+  };
+}
+
 function computeUnit(stageHeight: number): number {
   const vwUnit = window.innerWidth / 100;
   const vhUnit =
@@ -588,6 +858,9 @@ export function JourneyGallery() {
   const mobileStackRef = useRef<HTMLDivElement | null>(null);
   const mobileFinalRef = useRef<HTMLDivElement | null>(null);
   const phoneTimelineFinalRef = useRef<HTMLDivElement | null>(null);
+  const desktopStatsBarRef = useRef<HTMLDivElement | null>(null);
+  const tabletStatsBarRef = useRef<HTMLDivElement | null>(null);
+  const phoneStatsBarRef = useRef<HTMLDivElement | null>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
 
   useEffect(() => {
@@ -1258,9 +1531,43 @@ export function JourneyGallery() {
           syncProgress(scaledProgress(self.progress), self.isActive),
       });
 
+      // Separate, independent ScrollTrigger + timeline for Desktop Final Stats Bar
+      const desktopStatsBar = desktopStatsBarRef.current;
+      const cleanupDesktopStats = desktopStatsBar
+        ? attachStatsBarController({
+            barEl: desktopStatsBar,
+            reducedMotion,
+            entranceTrigger: {
+              trigger: section,
+              start: () => {
+                const jp = ScrollTrigger.getById("journey-pin");
+                return jp
+                  ? jp.start +
+                      (jp.end - jp.start) * (0.84 * JOURNEY_TIMELINE_SCALE)
+                  : "bottom bottom";
+              },
+            },
+            activeTrigger: {
+              trigger: section,
+              start: () => {
+                const jp = ScrollTrigger.getById("journey-pin");
+                return jp
+                  ? jp.start +
+                      (jp.end - jp.start) * (0.82 * JOURNEY_TIMELINE_SCALE)
+                  : "top bottom";
+              },
+              end: () => {
+                const jp = ScrollTrigger.getById("journey-pin");
+                return jp ? jp.end : "bottom top";
+              },
+            },
+          })
+        : null;
+
       return () => {
         ScrollTrigger.removeEventListener("refreshInit", onRefreshInit);
         panelTextTl.kill();
+        cleanupDesktopStats?.();
       };
     });
 
@@ -1536,8 +1843,26 @@ export function JourneyGallery() {
           },
         });
 
+        const tabletStatsBar = tabletStatsBarRef.current;
+        const cleanupTabletStats = tabletStatsBar
+          ? attachStatsBarController({
+              barEl: tabletStatsBar,
+              reducedMotion,
+              entranceTrigger: {
+                trigger: tabletStatsBar,
+                start: "top 92%",
+              },
+              activeTrigger: {
+                trigger: tabletStatsBar,
+                start: "top bottom",
+                end: "bottom top",
+              },
+            })
+          : null;
+
         return () => {
           mobileFinalTl.kill();
+          cleanupTabletStats?.();
         };
       }
     });
@@ -1655,6 +1980,27 @@ export function JourneyGallery() {
           },
         });
       }
+
+      const phoneStatsBar = phoneStatsBarRef.current;
+      const cleanupPhoneStats = phoneStatsBar
+        ? attachStatsBarController({
+            barEl: phoneStatsBar,
+            reducedMotion,
+            entranceTrigger: {
+              trigger: phoneStatsBar,
+              start: "top 92%",
+            },
+            activeTrigger: {
+              trigger: phoneStatsBar,
+              start: "top bottom",
+              end: "bottom top",
+            },
+          })
+        : null;
+
+      return () => {
+        cleanupPhoneStats?.();
+      };
     });
 
     let cancelled = false;
@@ -1668,10 +2014,19 @@ export function JourneyGallery() {
     }
     window.addEventListener("load", refreshAfterLoad);
 
+    const sectionImgs = Array.from(section.querySelectorAll("img"));
+    const pendingImgs = sectionImgs.filter((img) => !img.complete);
+    pendingImgs.forEach((img) =>
+      img.addEventListener("load", refreshAfterLoad, { once: true })
+    );
+
     return () => {
       cancelled = true;
       window.cancelAnimationFrame(rafId);
       window.removeEventListener("load", refreshAfterLoad);
+      pendingImgs.forEach((img) =>
+        img.removeEventListener("load", refreshAfterLoad)
+      );
       mm.revert();
     };
   }, [reducedMotion]);
@@ -1696,7 +2051,7 @@ export function JourneyGallery() {
       id="journey"
       ref={desktopSectionRef}
       aria-labelledby="journey-heading"
-      className="relative z-10 bg-transparent"
+      className="relative z-10 bg-transparent overflow-x-clip"
       style={{ "--u": "1vw" } as React.CSSProperties}
     >
       {/* DESKTOP (>=1024px, motion enabled): Pinned 100svh stage starting cleanly below the 64px navbar */}
@@ -1896,9 +2251,9 @@ export function JourneyGallery() {
                 ref={panelGroupRef}
                 className="absolute flex items-center justify-center"
               >
-                {/* Left side image anchored at 3vw, vertically centred inside safe band */}
+                {/* Left side image anchored at 3vw, positioned clear above bottom stats bar */}
                 <div
-                  className="final-fade-left pointer-events-none absolute left-[3vw] top-1/2 -translate-y-1/2 w-[15vw] max-h-[calc(100%-44px)] aspect-[4/5]"
+                  className="final-fade-left pointer-events-none absolute left-[3vw] top-[40%] -translate-y-1/2 w-[15vw] max-h-[calc(100%-150px)] aspect-[4/5]"
                   aria-hidden="true"
                 >
                   <div className="final-exit-photo-left relative h-full w-full">
@@ -1914,9 +2269,9 @@ export function JourneyGallery() {
                   </div>
                 </div>
 
-                {/* Right side image anchored at 3vw, vertically centred inside safe band */}
+                {/* Right side image anchored at 3vw, positioned clear above bottom stats bar */}
                 <div
-                  className="final-fade-right pointer-events-none absolute right-[3vw] top-1/2 -translate-y-1/2 w-[15vw] max-h-[calc(100%-44px)] aspect-[4/5]"
+                  className="final-fade-right pointer-events-none absolute right-[3vw] top-[40%] -translate-y-1/2 w-[15vw] max-h-[calc(100%-150px)] aspect-[4/5]"
                   aria-hidden="true"
                 >
                   <div className="final-exit-photo-right relative h-full w-full">
@@ -1933,7 +2288,7 @@ export function JourneyGallery() {
                 </div>
 
                 {/* Centred two-column Final Panel */}
-                <div className="relative z-10 w-[min(52vw,760px)]">
+                <div className="relative z-10 w-[min(52vw,760px)] mb-[clamp(88px,13vh,138px)]">
                   <div className="grid grid-cols-12 gap-8 items-end">
                     <div className="final-split-left col-span-7">
                       <div className="final-exit-text-left">
@@ -2010,6 +2365,14 @@ export function JourneyGallery() {
                     </div>
                   </div>
                 </div>
+
+                {/* Full-width edge-to-edge bottom stats bar inside Final Panel */}
+                <div
+                  ref={desktopStatsBarRef}
+                  className="pointer-events-auto absolute inset-x-0 bottom-0 z-20 w-full"
+                >
+                  <FinalStatsBar reducedMotion={reducedMotion} />
+                </div>
               </div>
             </div>
           </div>
@@ -2022,7 +2385,8 @@ export function JourneyGallery() {
         className={reducedMotion ? "block" : "lg:hidden"}
       >
         {/* MOBILE (<768px) ONLY: Vertical Flexbox Timeline */}
-        <div className="block md:hidden mx-auto max-w-xl py-12 px-4 sm:px-6">
+        <div className="block md:hidden w-full">
+          <div className="mx-auto max-w-xl pt-12 pb-8 px-4 sm:px-6">
           <div className="text-center space-y-3">
             <p className="phone-journey-intro text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-blue)]">
               {siteContent.journey.eyebrow}
@@ -2226,8 +2590,15 @@ export function JourneyGallery() {
           </div>
         </div>
 
+          {/* Mobile (<768px) full-width edge-to-edge stats bar */}
+          <div ref={phoneStatsBarRef} className="w-full">
+            <FinalStatsBar reducedMotion={reducedMotion} />
+          </div>
+        </div>
+
         {/* TABLET (768px–1023px) & REDUCED MOTION FALLBACK (unchanged) */}
-        <div className="hidden md:block mx-auto max-w-7xl py-16 sm:py-24 px-6 sm:px-10">
+        <div className="hidden md:block w-full">
+          <div className="mx-auto max-w-7xl pt-16 sm:pt-24 pb-12 sm:pb-16 px-6 sm:px-10">
           <div className="max-w-3xl mb-14 sm:mb-16 space-y-4">
             <p className="mobile-journey-intro text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-blue)]">
               {siteContent.journey.eyebrow}
@@ -2369,6 +2740,13 @@ export function JourneyGallery() {
                 />
               </div>
             </div>
+
+            </div>
+          </div>
+
+          {/* Tablet / reduced-motion full-width edge-to-edge stats bar */}
+          <div ref={tabletStatsBarRef} className="w-full">
+            <FinalStatsBar reducedMotion={reducedMotion} />
           </div>
         </div>
       </div>

@@ -225,7 +225,7 @@ export const siteContent = {
   },
   journey: {
     eyebrow: "Our Journey",
-    title: "Fourteen years of momentum",
+    title: "Fifteen years of momentum",
     subtitle:
       "Milestones that shaped Alliance Group and launched four dedicated ventures across EdTech, software, higher education, and institutional growth.",
     items: [

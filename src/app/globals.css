@@ -56,6 +56,10 @@
   --journey-cream-accent-orange-text: #9a4a03;
   --journey-brand-orange: #f28c1a;
 
+  /* Full-width Final Stats Bar theme gradient */
+  --stats-blue-start: #1565a8;
+  --stats-blue-end: #1b7acb;
+
   /* Semantic tokens */
   --background: var(--color-bg);
   --foreground: var(--color-navy);
