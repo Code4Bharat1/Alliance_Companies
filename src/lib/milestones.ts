@@ -126,7 +126,7 @@ export function formatMilestoneSubtitle(
   currentYear: number,
   foundingDate: Date = FOUNDING_DATE
 ): string {
-  return `From the first classroom in ${foundingDate.getFullYear()} to the Alliance Group ecosystem in ${currentYear}.`;
+  return `From Student Alliance in ${foundingDate.getFullYear()} to the Alliance Group ecosystem in ${currentYear}.`;
 }
 
 export function getMsUntilNextISTMidnight(now: Date = new Date()): number {

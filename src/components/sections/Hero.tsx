@@ -4,13 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { siteContent } from "@/data/content";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
 import { getLocomotiveScroll } from "@/lib/scroll";
-import { Marquee } from "@/components/ui/Marquee";
 
 export function Hero() {
   const sectionRef = useRef<HTMLElement | null>(null);
   const heroBgRef = useRef<HTMLDivElement | null>(null);
-  const marqueeRow1Ref = useRef<HTMLDivElement | null>(null);
-  const marqueeRow2Ref = useRef<HTMLDivElement | null>(null);
   const logoSlotRef = useRef<HTMLDivElement | null>(null);
   const hasRevealedLogoRef = useRef(false);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -28,8 +25,6 @@ export function Hero() {
 
     const section = sectionRef.current;
     const heroBg = heroBgRef.current;
-    const marqueeRow1 = marqueeRow1Ref.current;
-    const marqueeRow2 = marqueeRow2Ref.current;
     const logoSlot = logoSlotRef.current;
     const brandLogo = document.getElementById("brand-logo");
     const logoDock = document.getElementById("logo-dock");
@@ -58,12 +53,20 @@ export function Hero() {
         }
         forceTop();
 
-        // 2. Wait for fonts before measuring logo / dock rects
+        // 2. Wait for fonts and logo image before measuring logo / dock rects
         if (document.fonts && document.fonts.ready) {
           try {
             await document.fonts.ready;
           } catch {
             // Proceed safely if font readiness rejects
+          }
+        }
+        const logoImg = brandLogo.querySelector("img");
+        if (logoImg && !logoImg.complete) {
+          try {
+            await logoImg.decode();
+          } catch {
+            // Proceed safely with explicit image dimensions
           }
         }
         if (cancelled) return;
@@ -169,24 +172,6 @@ export function Hero() {
             );
           }
 
-          // Marquee rows fade out completely by 55% of the timeline
-          const marqueeFadeTargets = [marqueeRow1, marqueeRow2].filter(
-            Boolean
-          ) as HTMLElement[];
-
-          if (marqueeFadeTargets.length) {
-            tl.fromTo(
-              marqueeFadeTargets,
-              { opacity: 1 },
-              {
-                opacity: 0,
-                ease: "none",
-                duration: 0.55,
-              },
-              0
-            );
-          }
-
           // Statement rises cleanly from below (100svh -> 0) over 25% -> 90% of the timeline
           if (statementEl) {
             tl.fromTo(
@@ -280,25 +265,14 @@ export function Hero() {
         className="pointer-events-none absolute inset-0 -z-10"
         style={{ background: "var(--hero-bg-gradient)" }}
       />
-      {/* 1. Marquee row 1 (italic serif, orange tint) */}
-      <div
-        ref={marqueeRow1Ref}
-        className="relative md:-top-[clamp(24px,5vh,56px)] z-0 w-full"
-      >
-        <Marquee
-          items={siteContent.hero.marqueeRow1}
-          direction="left"
-          variant="serif-accent"
-        />
-      </div>
 
-      {/* 2. Logo slot: reserves exact space for the fixed <Logo /> (z-index 2) across desktop & mobile; static heading only under reducedMotion */}
+      {/* Logo slot: reserves exact space for the fixed logo (z-index 2) across desktop & mobile; static heading only under reducedMotion */}
       {!reducedMotion && (
         <div
           ref={logoSlotRef}
           id="hero-logo-slot"
           className="block relative z-[2] w-[min(560px,76vw,175svh)] md:w-[clamp(280px,26vw,500px)] md:h-auto pointer-events-none"
-          style={{ aspectRatio: "20 / 4.6" }}
+          style={{ aspectRatio: "485 / 125" }}
           aria-hidden="true"
         />
       )}
@@ -315,18 +289,6 @@ export function Hero() {
           </h1>
         </div>
       )}
-
-      {/* 3. Marquee row 2 (bold grey sans) */}
-      <div
-        ref={marqueeRow2Ref}
-        className="relative md:top-[clamp(24px,5vh,56px)] z-0 w-full"
-      >
-        <Marquee
-          items={siteContent.hero.marqueeRow2}
-          direction="right"
-          variant="sans-navy"
-        />
-      </div>
     </section>
   );
 }

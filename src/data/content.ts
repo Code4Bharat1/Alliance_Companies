@@ -1,11 +1,10 @@
 export type AccentKey = "orange" | "blue" | "green" | "navy";
 
 export type EraThemeKey =
-  | "foundation"
   | "student-alliance"
-  | "student-alliance-red"
-  | "student-alliance-green"
+  | "edu-momentum"
   | "nexcore-alliance"
+  | "student-alliance-global"
   | "nexcore-institute"
   | "ecosystem";
 
@@ -14,6 +13,7 @@ export interface EraTheme {
   bgCss: string;
   tintBg: string;
   text: string;
+  textCss: string;
   tintText: string;
   accent: string;
   accentCss: string;
@@ -21,8 +21,15 @@ export interface EraTheme {
   accentTextCss: string;
   tintAccent: string;
   secondary: string;
+  secondaryCss: string;
   outline: string;
+  outlineCss: string;
   tintOutline: string;
+  buttonBgCss: string;
+  buttonTextCss: string;
+  surfaceBgCss: string;
+  surfaceTextCss: string;
+  dividerCss: string;
 }
 
 export interface ChapterBreakSpec {
@@ -101,6 +108,7 @@ export interface CompanyItem {
   themeKey: ThemeKey;
   name: string;
   logo: string;
+  startYear: number;
   launchYear?: string;
   taglinePrefix: string;
   taglineAccent: string;
@@ -127,10 +135,12 @@ export interface TimelineStat {
   label: string;
 }
 
-export type TimelineItemType = "chapter" | "launch" | "ecosystem";
+export type TimelineItemType = "intro" | "chapter" | "launch" | "ecosystem";
 
 export type TimelineCompanyKey =
+  | "alliance-group"
   | "student-alliance"
+  | "edu-momentum"
   | "nexcore-alliance"
   | "nexcore-institute";
 
@@ -138,12 +148,18 @@ export interface TimelineItem {
   year: string;
   yearLabel?: string;
   dateLabel?: string;
+  railLabel?: string;
+  eraLabel?: string;
   headline: string;
+  tagline?: string;
   body: string;
+  points?: readonly string[];
+  showFirstVisitLink?: boolean;
   stats?: readonly TimelineStat[];
   badges?: readonly string[];
   type: TimelineItemType;
   theme: ThemeKey;
+  eraTheme?: EraThemeKey;
   companyKey?: TimelineCompanyKey;
   stamps?: readonly ChapterStamp[];
 }
@@ -161,32 +177,20 @@ export const siteContent = {
     logoAlt: "Alliance Group of Companies — Since 2011 logo",
   },
   nav: {
-    ctaLabel: "Our Companies",
+    ctaLabel: "Our Journey",
     menuLabel: "Menu",
     closeLabel: "Close",
     menuLinks: [
       { label: "Home", href: "#hero" },
       { label: "Our Mission", href: "#statement" },
       { label: "Our Journey", href: "#journey" },
-      { label: "Our Companies", href: "#companies" },
+      { label: "Our Journey", href: "#Journey" },
     ],
     companiesHeading: "The Ecosystem",
   },
   hero: {
     ariaLabel: "Alliance Group of Companies introduction",
     scrollHint: "Scroll to explore",
-    marqueeRow1: [
-      "Building futures since 2011",
-      "Shaping tomorrow's leaders",
-      "Purpose-driven education",
-      "Global academic pathways",
-    ],
-    marqueeRow2: [
-      "ALLIANCE GROUP OF COMPANIES",
-      "FOUR VENTURES ONE VISION",
-      "INNOVATION IN LEARNING",
-      "EMPOWERING AMBITION",
-    ],
   },
   statement: {
     badge: "Since 2011",
@@ -232,12 +236,12 @@ export const siteContent = {
       {
         id: "founding-2011",
         year: "2011",
-        milestone: "Where it began",
-        caption: "2011 — Where it began",
-        quote: "Every enduring network starts with a single committed conversation.",
+        milestone: "Student Alliance begins",
+        caption: "2011 — Student Alliance begins",
+        quote: "Foundation in Mathematics teaching and academic training in Mumbai.",
         image:
           "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80",
-        alt: "Bright modern workspace where Alliance Group began its advisory operations",
+        alt: "Bright modern workspace where Alliance Group began its operations",
         speed: -0.14,
         size: "lg",
         column: "left",
@@ -245,14 +249,14 @@ export const siteContent = {
         grayscaleReveal: true,
       },
       {
-        id: "first-cohort-2013",
-        year: "2013",
-        milestone: "First campus partnerships",
-        caption: "2013 — First campus partnerships",
-        quote: "Bridging classroom theory with real industry standards.",
+        id: "robotics-2012",
+        year: "2012",
+        milestone: "Technology enters education",
+        caption: "2012 — Technology enters education",
+        quote: "Hands-on robotics workshops introduced alongside engineering teaching.",
         image:
           "https://images.unsplash.com/photo-1523240795612-9a054b0db644?auto=format&fit=crop&w=1000&q=80",
-        alt: "University students collaborating around laptops on campus",
+        alt: "University students collaborating around practical technology tools",
         speed: 0.16,
         size: "sm",
         column: "right",
@@ -260,15 +264,15 @@ export const siteContent = {
         grayscaleReveal: false,
       },
       {
-        id: "nexcore-institute-2015",
+        id: "labs-2015",
         year: "2015",
-        milestone: "Launch of Nexcore Institute",
-        caption: "2015 — Launch of Nexcore Institute",
-        quote: "Practical, industry-led degrees built for a tech-driven future.",
-        emphasis: ["industry-led", "tech-driven"],
+        milestone: "From workshops to labs",
+        caption: "2015 — From workshops to labs",
+        quote: "Expanded from short workshops to permanent institutional robotics laboratories.",
+        emphasis: ["permanent", "laboratories."],
         image:
           "https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=1100&q=80",
-        alt: "Mentor guiding students through a practical technology workshop",
+        alt: "Mentor guiding students through a practical robotics lab",
         speed: -0.1,
         size: "md",
         column: "center",
@@ -276,14 +280,14 @@ export const siteContent = {
         grayscaleReveal: true,
       },
       {
-        id: "tech-labs-2017",
-        year: "2017",
-        milestone: "Applied technology labs",
-        caption: "2017 — Applied technology labs",
-        quote: "Learning accelerates when students build with real tools.",
+        id: "student-alliance-llp-2016",
+        year: "2016",
+        milestone: "Student Alliance LLP & Edu-Momentum",
+        caption: "2016 — Student Alliance LLP (12 September 2016)",
+        quote: "Student Alliance LLP incorporated, followed by Edu Momentum LLP.",
         image:
           "https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=1100&q=80",
-        alt: "Team working together at workstations with digital tools",
+        alt: "Team working together across STEM and institutional solutions",
         speed: 0.12,
         size: "md",
         column: "left",
@@ -291,14 +295,14 @@ export const siteContent = {
         grayscaleReveal: false,
       },
       {
-        id: "nexcore-alliance-2019",
-        year: "2019",
-        milestone: "Nexcore Alliance formed",
-        caption: "2019 — Nexcore Alliance formed",
-        quote: "Custom software, AI and cloud for businesses ready to scale.",
+        id: "recognition-2018",
+        year: "2018",
+        milestone: "2,213 schools & state recognition",
+        caption: "2018 — 2,213 schools & state honours",
+        quote: "Best Start-up Idea Award and STEM expansion across 2,213 schools.",
         image:
           "https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=1200&q=80",
-        alt: "Leadership and strategy team reviewing institutional growth plans",
+        alt: "Leadership and strategy team reviewing institutional growth",
         speed: -0.18,
         size: "lg",
         column: "right",
@@ -306,14 +310,14 @@ export const siteContent = {
         grayscaleReveal: true,
       },
       {
-        id: "student-alliance-2021",
-        year: "2021",
-        milestone: "Student Alliance goes nationwide",
-        caption: "2021 — Student Alliance goes nationwide",
-        quote: "Bringing smart classrooms and STEM labs to schools across India.",
+        id: "nexcore-alliance-2019",
+        year: "2019",
+        milestone: "Nexcore Alliance IT vertical",
+        caption: "2019 — Nexcore Alliance & national awards",
+        quote: "Global Outreach & Tech Awards alongside custom IT expansion.",
         image:
           "https://images.unsplash.com/photo-1523580494863-6f3031224c94?auto=format&fit=crop&w=1000&q=80",
-        alt: "Graduating students celebrating academic milestones on campus",
+        alt: "Awards ceremony and milestone celebration",
         speed: 0.14,
         size: "sm",
         column: "center",
@@ -321,14 +325,14 @@ export const siteContent = {
         grayscaleReveal: false,
       },
       {
-        id: "digital-campuses-2022",
+        id: "global-states-2022",
         year: "2022",
-        milestone: "Digital-first campus operations",
-        caption: "2022 — Digital-first campus operations",
-        quote: "Connecting mentors, educators, and learners across continents.",
+        milestone: "11 states & 23,000+ installations",
+        caption: "2022 — 11 states & 23,000+ installations",
+        quote: "Scaling Smart Boards and enterprise software delivery across 11 states.",
         image:
           "https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=1100&q=80",
-        alt: "Scenic university campus courtyard with historic and modern buildings",
+        alt: "Institutional campuses served across 11 states",
         speed: -0.12,
         size: "md",
         column: "left",
@@ -336,14 +340,14 @@ export const siteContent = {
         grayscaleReveal: true,
       },
       {
-        id: "edumomentum-2024",
+        id: "nexcore-llp-2024",
         year: "2024",
-        milestone: "Edu-Momentum unveiled",
-        caption: "2024 — Edu-Momentum unveiled",
-        quote: "Empowering universities to scale enrolments with data and clarity.",
+        milestone: "Nexcore Alliance LLP incorporated",
+        caption: "2024 — Nexcore Alliance LLP (9 December 2024)",
+        quote: "Dedicated enterprise AI, SaaS, cloud and Odoo ERP venture incorporated.",
         image:
           "https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&w=1100&q=80",
-        alt: "Education strategists presenting institutional growth frameworks",
+        alt: "Technology and strategy team collaborating on enterprise systems",
         speed: 0.15,
         size: "lg",
         column: "right",
@@ -371,7 +375,7 @@ export const siteContent = {
     eyebrow: "Our journey",
     title: "15 years of milestones",
     subtitle:
-      "From the first classroom in 2011 to the Alliance Group ecosystem in 2026.",
+      "From Student Alliance in 2011 to the Alliance Group ecosystem in 2026.",
     visitLabel: "Visit website",
     servicesLabel: "Core focus",
     sincePrefix: "Since",
@@ -382,6 +386,7 @@ export const siteContent = {
       themeKey: "nexcore-institute",
       name: "Nexcore Institute",
       logo: "/logo/nexcore_institute.png",
+      startYear: 2025,
       launchYear: "2025",
       taglinePrefix: "Degrees for a tech-driven ",
       taglineAccent: "future",
@@ -411,6 +416,7 @@ export const siteContent = {
       themeKey: "nexcore-alliance",
       name: "Nexcore Alliance",
       logo: "/logo/nexcore_alliance_cropped.png",
+      startYear: 2019,
       launchYear: "2024",
       taglinePrefix: "Custom software built to ",
       taglineAccent: "scale",
@@ -440,6 +446,7 @@ export const siteContent = {
       themeKey: "student-alliance",
       name: "Student Alliance",
       logo: "/logo/student_alliance_cropped.png",
+      startYear: 2011,
       launchYear: "2016",
       taglinePrefix: "Powering India's smart ",
       taglineAccent: "classrooms",
@@ -469,6 +476,7 @@ export const siteContent = {
       themeKey: "edumomentum",
       name: "Edu-Momentum",
       logo: "/logo/edumomentum_cropped.png",
+      startYear: 2016,
       taglinePrefix: "Empowering education through ",
       taglineAccent: "innovation",
       description:
@@ -531,121 +539,154 @@ export const siteContent = {
     },
   } satisfies Record<ThemeKey, CompanyTheme>,
   eraThemes: {
-    foundation: {
-      bg: "#F2EEE6",
-      bgCss: "var(--journey-cream, #F2EEE6)",
-      tintBg: "#F2EEE6",
-      text: "#0B1D3A",
-      tintText: "#0B1D3A",
-      accent: "#1565A8",
-      accentCss: "var(--journey-blue, #1565A8)",
-      accentText: "#1565A8",
-      accentTextCss: "var(--journey-blue, #1565A8)",
-      tintAccent: "#1565A8",
-      secondary: "#D9730D",
-      outline: "#0B1D3A",
-      tintOutline: "#0B1D3A",
-    },
     "student-alliance": {
-      bg: "#0B1D3A",
-      bgCss: "var(--journey-navy, #0B1D3A)",
-      tintBg: "#EEF4FD",
-      text: "#FFFFFF",
-      tintText: "#0B1D3A",
-      accent: "#5FB4F0",
-      accentCss: "var(--journey-navy-accent, #5FB4F0)",
-      accentText: "#5FB4F0",
-      accentTextCss: "var(--journey-navy-accent, #5FB4F0)",
-      tintAccent: "#1565A8",
-      secondary: "#F28C1A",
-      outline: "#FFFFFF",
-      tintOutline: "#0B1D3A",
-    },
-    "student-alliance-red": {
-      bg: "#B05604",
-      bgCss: "var(--journey-orange, #B05604)",
-      tintBg: "#FFF4E6",
-      text: "#FFFFFF",
-      tintText: "#0B1D3A",
-      accent: "#FFE3B3",
-      accentCss: "var(--journey-orange-accent, #FFE3B3)",
-      accentText: "#FFF5E4",
-      accentTextCss: "var(--journey-orange-accent-text, #FFF5E4)",
-      tintAccent: "#B05604",
-      secondary: "#FFFFFF",
-      outline: "#FFFFFF",
-      tintOutline: "#0B1D3A",
-    },
-    "student-alliance-green": {
-      bg: "#157A33",
-      bgCss: "var(--journey-green, #157A33)",
+      bg: "#0C843C",
+      bgCss: "var(--journey-student-bg, #0C843C)",
       tintBg: "#EAF6EE",
       text: "#FFFFFF",
+      textCss: "var(--journey-white, #FFFFFF)",
       tintText: "#0B1D3A",
-      accent: "#BFF0C9",
-      accentCss: "var(--journey-green-accent, #BFF0C9)",
-      accentText: "#D8F8DF",
-      accentTextCss: "var(--journey-green-accent-text, #D8F8DF)",
-      tintAccent: "#157A33",
+      accent: "#B8F0C8",
+      accentCss: "var(--journey-student-accent, #B8F0C8)",
+      accentText: "#ECFFF1",
+      accentTextCss: "var(--journey-student-accent-text, #ECFFF1)",
+      tintAccent: "#0C843C",
       secondary: "#F28C1A",
+      secondaryCss: "var(--journey-brand-orange, #F28C1A)",
       outline: "#FFFFFF",
+      outlineCss: "var(--journey-white, #FFFFFF)",
       tintOutline: "#0B1D3A",
+      buttonBgCss: "var(--journey-student-accent, #B8F0C8)",
+      buttonTextCss: "var(--journey-surface-text, #0B1D3A)",
+      surfaceBgCss: "var(--journey-surface-bg, #FFFFFF)",
+      surfaceTextCss: "var(--journey-surface-text, #0B1D3A)",
+      dividerCss: "var(--journey-divider-light)",
     },
-    "nexcore-alliance": {
-      bg: "#1565A8",
-      bgCss: "var(--journey-blue, #1565A8)",
+    "edu-momentum": {
+      bg: "#1B4F9C",
+      bgCss: "var(--journey-edu-bg, #1B4F9C)",
       tintBg: "#EEF4FD",
       text: "#FFFFFF",
+      textCss: "var(--journey-white, #FFFFFF)",
       tintText: "#0B1D3A",
-      accent: "#CFE6FA",
-      accentCss: "var(--journey-blue-accent, #CFE6FA)",
-      accentText: "#CFE6FA",
-      accentTextCss: "var(--journey-blue-accent, #CFE6FA)",
-      tintAccent: "#1565A8",
-      secondary: "#F28C1A",
+      accent: "#9AD4FF",
+      accentCss: "var(--journey-edu-accent, #9AD4FF)",
+      accentText: "#CFE9FF",
+      accentTextCss: "var(--journey-edu-accent-text, #CFE9FF)",
+      tintAccent: "#1B4F9C",
+      secondary: "#FFFFFF",
+      secondaryCss: "var(--journey-white, #FFFFFF)",
       outline: "#FFFFFF",
+      outlineCss: "var(--journey-white, #FFFFFF)",
       tintOutline: "#0B1D3A",
+      buttonBgCss: "var(--journey-edu-accent, #9AD4FF)",
+      buttonTextCss: "var(--journey-surface-text, #0B1D3A)",
+      surfaceBgCss: "var(--journey-surface-bg, #FFFFFF)",
+      surfaceTextCss: "var(--journey-surface-text, #0B1D3A)",
+      dividerCss: "var(--journey-divider-light)",
+    },
+    "nexcore-alliance": {
+      bg: "#2B2B2B",
+      bgCss: "var(--journey-nexcore-bg, #2B2B2B)",
+      tintBg: "#FFF4E6",
+      text: "#FFFFFF",
+      textCss: "var(--journey-white, #FFFFFF)",
+      tintText: "#0B1D3A",
+      accent: "#F28C1A",
+      accentCss: "var(--journey-nexcore-accent, #F28C1A)",
+      accentText: "#F28C1A",
+      accentTextCss: "var(--journey-nexcore-accent, #F28C1A)",
+      tintAccent: "#B05604",
+      secondary: "#29B1E5",
+      secondaryCss: "var(--journey-nexcore-secondary, #29B1E5)",
+      outline: "#FFFFFF",
+      outlineCss: "var(--journey-white, #FFFFFF)",
+      tintOutline: "#0B1D3A",
+      buttonBgCss: "var(--journey-nexcore-accent, #F28C1A)",
+      buttonTextCss: "var(--journey-surface-text, #0B1D3A)",
+      surfaceBgCss: "var(--journey-surface-bg, #FFFFFF)",
+      surfaceTextCss: "var(--journey-surface-text, #0B1D3A)",
+      dividerCss: "var(--journey-divider-light)",
+    },
+    "student-alliance-global": {
+      bg: "#24246C",
+      bgCss: "var(--journey-global-bg, #24246C)",
+      tintBg: "#EEF4FD",
+      text: "#FFFFFF",
+      textCss: "var(--journey-white, #FFFFFF)",
+      tintText: "#0B1D3A",
+      accent: "#FF7A7A",
+      accentCss: "var(--journey-global-accent, #FF7A7A)",
+      accentText: "#FF7A7A",
+      accentTextCss: "var(--journey-global-accent, #FF7A7A)",
+      tintAccent: "#24246C",
+      secondary: "#6FD39A",
+      secondaryCss: "var(--journey-global-secondary, #6FD39A)",
+      outline: "#FFFFFF",
+      outlineCss: "var(--journey-white, #FFFFFF)",
+      tintOutline: "#0B1D3A",
+      buttonBgCss: "var(--journey-global-accent, #FF7A7A)",
+      buttonTextCss: "var(--journey-surface-text, #0B1D3A)",
+      surfaceBgCss: "var(--journey-surface-bg, #FFFFFF)",
+      surfaceTextCss: "var(--journey-surface-text, #0B1D3A)",
+      dividerCss: "var(--journey-divider-light)",
     },
     "nexcore-institute": {
-      bg: "#F2EEE6",
-      bgCss: "var(--journey-cream, #F2EEE6)",
-      tintBg: "#F2EEE6",
-      text: "#0B1D3A",
+      bg: "#0B1B2E",
+      bgCss: "var(--journey-institute-bg, #0B1B2E)",
+      tintBg: "#EEF4FD",
+      text: "#FFFFFF",
+      textCss: "var(--journey-white, #FFFFFF)",
       tintText: "#0B1D3A",
-      accent: "#1565A8",
-      accentCss: "var(--journey-blue, #1565A8)",
-      accentText: "#1565A8",
-      accentTextCss: "var(--journey-blue, #1565A8)",
+      accent: "#35A8E8",
+      accentCss: "var(--journey-institute-accent, #35A8E8)",
+      accentText: "#35A8E8",
+      accentTextCss: "var(--journey-institute-accent, #35A8E8)",
       tintAccent: "#1565A8",
-      secondary: "#D9730D",
-      outline: "#0B1D3A",
+      secondary: "#F28C1A",
+      secondaryCss: "var(--journey-brand-orange, #F28C1A)",
+      outline: "#FFFFFF",
+      outlineCss: "var(--journey-white, #FFFFFF)",
       tintOutline: "#0B1D3A",
+      buttonBgCss: "var(--journey-institute-accent, #35A8E8)",
+      buttonTextCss: "var(--journey-surface-text, #0B1D3A)",
+      surfaceBgCss: "var(--journey-surface-bg, #FFFFFF)",
+      surfaceTextCss: "var(--journey-surface-text, #0B1D3A)",
+      dividerCss: "var(--journey-divider-light)",
     },
     ecosystem: {
       bg: "#F2EEE6",
       bgCss: "var(--journey-cream, #F2EEE6)",
       tintBg: "#F2EEE6",
       text: "#0B1D3A",
+      textCss: "var(--journey-navy, #0B1D3A)",
       tintText: "#0B1D3A",
-      accent: "#B05604",
-      accentCss: "var(--journey-cream-accent-orange, #B05604)",
+      accent: "#F28C1A",
+      accentCss: "var(--journey-brand-orange, #F28C1A)",
       accentText: "#9A4A03",
-      accentTextCss: "var(--journey-cream-accent-orange-text, #9A4A03)",
+      accentTextCss: "var(--journey-cream-accent-text, #9A4A03)",
       tintAccent: "#9A4A03",
-      secondary: "#157A33",
+      secondary: "#0C843C",
+      secondaryCss: "var(--journey-student-bg, #0C843C)",
       outline: "#0B1D3A",
+      outlineCss: "var(--journey-navy, #0B1D3A)",
       tintOutline: "#0B1D3A",
+      buttonBgCss: "var(--journey-navy, #0B1D3A)",
+      buttonTextCss: "var(--journey-white, #FFFFFF)",
+      surfaceBgCss: "var(--journey-surface-bg, #FFFFFF)",
+      surfaceTextCss: "var(--journey-surface-text, #0B1D3A)",
+      dividerCss: "var(--journey-divider-dark)",
     },
   } satisfies Record<EraThemeKey, EraTheme>,
   chapters: [
     {
       id: "foundation",
       no: "01",
-      label: "Foundation",
-      title: "THE FIRST CLASSROOM",
-      giantWord: "CLASSROOM",
+      label: "Student Alliance",
+      title: "FOUNDATION YEARS",
+      giantWord: "FOUNDATION",
       years: [2011, 2012],
-      theme: "foundation",
+      theme: "student-alliance",
     },
     {
       id: "labs",
@@ -653,17 +694,17 @@ export const siteContent = {
       label: "Student Alliance",
       title: "FROM WORKSHOPS TO LABS",
       giantWord: "LABORATORIES",
-      years: [2014, 2016],
+      years: [2015, 2016],
       theme: "student-alliance",
     },
     {
       id: "recognition",
       no: "03",
-      label: "Student Alliance",
+      label: "Expansion & IT",
       title: "EXPANSION & RECOGNITION",
       giantWord: "RECOGNITION",
       years: [2017, 2018, 2019],
-      theme: "student-alliance-red",
+      theme: "nexcore-alliance",
       marqueeBadges: [
         "Best Start-up Idea Award",
         "Best Use of Technology Award",
@@ -680,26 +721,17 @@ export const siteContent = {
       },
     },
     {
-      id: "patents",
+      id: "global",
       no: "04",
-      label: "Student Alliance",
-      title: "PATENTS & PROCUREMENT",
-      giantWord: "PROCUREMENT",
-      years: [2020, 2021],
-      theme: "student-alliance-green",
-    },
-    {
-      id: "it",
-      no: "05",
-      label: "Nexcore Alliance",
-      title: "THE IT BUSINESS",
+      label: "Student Alliance Global",
+      title: "GLOBAL & ENTERPRISE",
       giantWord: "ENTERPRISE",
       years: [2022, 2023, 2024],
-      theme: "nexcore-alliance",
+      theme: "student-alliance-global",
     },
     {
       id: "institute",
-      no: "06",
+      no: "05",
       label: "Nexcore Institute",
       title: "NEXCORE INSTITUTE",
       giantWord: "INSTITUTE",
@@ -708,7 +740,7 @@ export const siteContent = {
     },
     {
       id: "ecosystem",
-      no: "07",
+      no: "06",
       label: "Alliance Group",
       title: "THE ECOSYSTEM",
       giantWord: "ECOSYSTEM",
@@ -718,53 +750,58 @@ export const siteContent = {
   ] satisfies EraChapterSpec[],
   footprint: [
     { name: "Maharashtra", year: 2011 },
-    { name: "Karnataka", year: 2017 },
-    { name: "Rajasthan", year: 2020 },
-    { name: "Uttar Pradesh", year: 2023 },
-    { name: "Assam", year: 2025 },
+    { name: "Robotics Labs", year: 2015 },
+    { name: "2,213 Schools", year: 2018 },
+    { name: "11 States", year: 2022 },
+    { name: "Global Ecosystem", year: 2025 },
   ] satisfies FootprintState[],
   // TODO: Swap placeholder Unsplash/company stamp URLs below with real archival milestone photography later.
   timeline: {
     openingLabel: "The journey begins",
     ecosystemLabel: "Four specialised ventures",
-    railTheme: {
-      track: "rgba(11, 31, 58, 0.18)",
-      inactiveDot: "#FFFFFF",
-      inactiveBorder: "rgba(11, 31, 58, 0.42)",
-      inactiveLabel: "rgba(11, 31, 58, 0.65)",
-      cardSurface: "#FFFFFF",
-      cardBorderSubtle: "rgba(11, 31, 58, 0.12)",
+    uiColors: {
+      breakAccent: "var(--journey-break-gold, #FFB066)",
+      ruleColor: "var(--journey-rule-red, #DE3836)",
+      surfaceBg: "var(--journey-surface-bg, #FFFFFF)",
+      surfaceText: "var(--journey-surface-text, #0B1D3A)",
+      fadeToBg: "linear-gradient(to bottom, transparent 0%, var(--color-bg, #ffffff) 100%)",
+      breakScrim: "linear-gradient(to top, rgba(11,31,58,0.82) 0%, rgba(11,31,58,0) 100%)",
     },
     items: [
       {
         year: "2011",
-        headline: "The first classroom",
-        body: "Started the education journey through Mathematics teaching and academic training in Mumbai. The foundation of what would become Student Alliance.",
-        stats: [{ value: "July 2011", label: "Academic teaching career began" }],
-        type: "chapter",
-        theme: "group",
-        stamps: [
-          {
-            src: "https://images.unsplash.com/photo-1497366216548-37526070297c?auto=format&fit=crop&w=1200&q=80",
-            alt: "Classroom and academic mentoring environment in Mumbai",
-            caption: "Mumbai classroom beginnings",
-            borderAccent: "orange",
-          },
-          {
-            src: "https://images.unsplash.com/photo-1517245386807-bb43f82c33c4?auto=format&fit=crop&w=1100&q=80",
-            alt: "Educators and learners in a collaborative classroom session",
-            caption: "Mathematics & training",
-            borderAccent: "blue",
-          },
+        dateLabel: "July 2011",
+        headline: "Student Alliance",
+        tagline: "From the Student Academy to labs, robotics and smart panels",
+        body: "Student Alliance's Student Academy began in 2011 as a coaching institute, growing from Maths coaching into STEM and robotics labs, 23,000+ smart panels across 11 states, and 2,700+ GeM orders.",
+        points: [
+          "Student Alliance's Student Academy began in 2011 as a coaching institute",
+          "Maths coaching grew into STEM and robotics workshops, then robotics and STEM labs",
+          "The Student Academy proprietorship became Student Alliance in 2016",
+          "Turnkey lab setups across 9 categories: painting, wiring, furniture, equipment and training",
+          "Serves schools through junior colleges",
+          "Smart panels since 2018: 23,000+ panels across 11 states",
+          "2,700+ orders on GeM (Government e-Marketplace), rated 4.1 out of 5",
         ],
+        showFirstVisitLink: true,
+        type: "chapter",
+        theme: "student-alliance",
+        eraTheme: "student-alliance",
+        companyKey: "student-alliance",
       },
       {
         year: "2012",
         headline: "Technology enters education",
         body: "Robotics workshops introduced, taking learning beyond textbooks and into practical technology. The founder also began his Assistant Professor career in Electronics & Telecommunication Engineering in July 2012.",
+        points: [
+          "Introduced practical robotics workshops beyond textbooks",
+          "Founder began Assistant Professor role in E&TC (July 2012)",
+        ],
         stats: [{ value: "July 2012", label: "Assistant Professor career began" }],
         type: "chapter",
         theme: "student-alliance",
+        eraTheme: "student-alliance",
+        companyKey: "student-alliance",
         stamps: [
           {
             src: "https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=1100&q=80",
@@ -781,12 +818,17 @@ export const siteContent = {
         ],
       },
       {
-        year: "2014",
-        dateLabel: "14 May 2014",
+        year: "2015",
         headline: "From workshops to laboratories",
         body: "Expanded into full-scale robotics laboratory setups, moving from short-term workshops to permanent institutional infrastructure.",
+        points: [
+          "Expanded into full-scale robotics laboratory setups",
+          "Moved from workshops to permanent campus infrastructure",
+        ],
         type: "chapter",
         theme: "student-alliance",
+        eraTheme: "student-alliance",
+        companyKey: "student-alliance",
         stamps: [
           {
             src: "https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=1100&q=80",
@@ -807,21 +849,50 @@ export const siteContent = {
         dateLabel: "12 September 2016",
         headline: "Student Alliance LLP incorporated",
         body: "The education venture received its formal business structure, creating a dedicated platform for EdTech, robotics and institutional solutions.",
+        points: [
+          "Formal LLP business structure incorporated (12 September 2016)",
+          "Dedicated platform for EdTech, robotics & institutional solutions",
+        ],
         type: "launch",
         theme: "student-alliance",
+        eraTheme: "student-alliance",
         companyKey: "student-alliance",
       },
       {
+        year: "2016",
+        dateLabel: "2016 · Edu Momentum LLP",
+        headline: "Edu Momentum LLP",
+        tagline: "Empowering education through innovation",
+        body: "Edu-Momentum bridges traditional learning and modern technology through STEM programs, coding and data science courses, and job-oriented training for students and educators.",
+        points: [
+          "Hands-on STEM curriculum tracks",
+          "Applied coding & data science courses",
+          "Job-oriented learner bootcamps",
+          "Modern technology training for educators",
+        ],
+        showFirstVisitLink: true,
+        type: "chapter",
+        theme: "edumomentum",
+        eraTheme: "edu-momentum",
+        companyKey: "edu-momentum",
+      },
+      {
         year: "2017",
-        headline: "Expansion into Karnataka",
-        body: "Student Alliance expanded its published state footprint beyond Maharashtra.",
-        badges: ["Karnataka"],
+        headline: "Multi-state school expansion",
+        body: "Student Alliance expanded its smart classroom and STEM infrastructure across multiple Indian states.",
+        points: [
+          "Expanded school partnerships across Indian states",
+          "Scaled turnkey STEM & digital infrastructure",
+        ],
+        badges: ["Multi-state growth"],
         type: "chapter",
         theme: "student-alliance",
+        eraTheme: "student-alliance",
+        companyKey: "student-alliance",
         stamps: [
           {
             src: "https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=1100&q=80",
-            alt: "University campus representing regional expansion across Karnataka",
+            alt: "University campus representing regional expansion across India",
             caption: "Inter-state campus presence",
             borderAccent: "orange",
           },
@@ -831,6 +902,10 @@ export const siteContent = {
         year: "2018",
         headline: "National recognition and STEM expansion",
         body: "Major recognition for innovation and entrepreneurship, including the Best Start-up Idea award from the Maharashtra Start-up and Innovation Council, presented by the Chief Minister of Maharashtra. The group pitch reports 2,213 schools and 9+ laboratory categories.",
+        points: [
+          "Best Start-up Idea award from Maharashtra Innovation Council",
+          "Scaled across 2,213 schools and 9+ laboratory categories",
+        ],
         stats: [
           { value: "2,213", label: "schools" },
           { value: "9+", label: "laboratory categories" },
@@ -838,6 +913,8 @@ export const siteContent = {
         badges: ["Best Start-up Idea Award"],
         type: "chapter",
         theme: "student-alliance",
+        eraTheme: "student-alliance",
+        companyKey: "student-alliance",
         stamps: [
           {
             src: "https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&w=1100&q=80",
@@ -855,8 +932,15 @@ export const siteContent = {
       },
       {
         year: "2019",
-        headline: "A year of awards, innovation and government-facing work",
-        body: "Best Use of Technology Award, Global Outreach Awards; Golden Book of World Records recognition for STEM and Robotics Education; Top 5 Start-up in Maharashtra recognition. Expansion of institutional and government technology work.",
+        headline: "Nexcore Alliance",
+        tagline: "Custom software built to scale",
+        body: "Best Use of Technology Award, Global Outreach Awards; Golden Book of World Records recognition for STEM and Robotics Education; Top 5 Start-up in Maharashtra recognition. Expansion of institutional and enterprise IT work.",
+        points: [
+          "Custom software, SaaS engineering & applied AI automation",
+          "Scalable cloud infrastructure & Odoo ERP implementations",
+          "Best Use of Technology, Global Outreach & Top 5 Start-up awards",
+        ],
+        showFirstVisitLink: true,
         badges: [
           "Best Use of Technology Award",
           "Global Outreach Awards",
@@ -864,7 +948,9 @@ export const siteContent = {
           "Top 5 Start-up in Maharashtra",
         ],
         type: "chapter",
-        theme: "student-alliance",
+        theme: "nexcore-alliance",
+        eraTheme: "nexcore-alliance",
+        companyKey: "nexcore-alliance",
         stamps: [
           {
             src: "https://images.unsplash.com/photo-1523580494863-6f3031224c94?auto=format&fit=crop&w=1000&q=80",
@@ -875,90 +961,55 @@ export const siteContent = {
         ],
       },
       {
-        year: "2020",
-        headline: "Rajasthan expansion and patented innovation",
-        body: "Student Alliance's published expansion reached Rajasthan. Founder’s research and innovation record included two Australian innovation patents recorded as granted in 2020, covering AI-based emotional recognition and IoT/AI wheelchair control.",
-        stats: [
-          {
-            value: "2",
-            label: "Australian innovation patents granted in 2020",
-          },
-        ],
-        badges: ["Rajasthan"],
-        type: "chapter",
-        theme: "student-alliance",
-        stamps: [
-          {
-            src: "https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1400&q=80",
-            alt: "Research analytics and patented IoT/AI engineering systems",
-            caption: "AI & IoT research patents",
-            borderAccent: "orange",
-          },
-          {
-            src: "https://images.unsplash.com/photo-1581092918056-0c4c3acd3789?auto=format&fit=crop&w=1400&q=80",
-            alt: "Assistive technology and hardware innovation",
-            caption: "Granted innovation systems",
-            borderAccent: "blue",
-          },
-        ],
-      },
-      {
-        year: "2021",
-        headline: "Documented government procurement",
-        body: "GeM order compilation records 78 order entries, including Atal Innovation Mission / Atal Tinkering Lab, Government Law College Ernakulam, Kerala Agricultural University, Department of Science & Technology and other government and institutional buyers.",
-        stats: [{ value: "78", label: "GeM order entries" }],
-        type: "chapter",
-        theme: "student-alliance",
-        stamps: [
-          {
-            src: "https://images.unsplash.com/photo-1541339907198-e08756dedf3f?auto=format&fit=crop&w=1100&q=80",
-            alt: "Public universities and institutional campuses served via GeM",
-            caption: "Public & institutional labs",
-            borderAccent: "blue",
-          },
-          {
-            src: "https://images.unsplash.com/photo-1531482615713-2afd69097998?auto=format&fit=crop&w=1100&q=80",
-            alt: "Atal Tinkering Lab and STEM training setup",
-            caption: "ATL & institutional deployments",
-            borderAccent: "green",
-          },
-        ],
-      },
-      {
         year: "2022",
-        yearLabel: "2022–23",
-        headline: "The IT business takes shape",
-        body: "IT services developed as a specialised operation, serving customised software and international technology requirements.",
+        headline: "11-state footprint & 23,000+ Smart Boards",
+        body: "IT services developed as a specialised operation alongside nationwide Smart Board and institutional deployments across 11 states.",
+        points: [
+          "Reached 11 states with 23,000+ Smart Board installations",
+          "Developed specialised software & enterprise IT operations",
+        ],
+        stats: [
+          { value: "11", label: "states reached" },
+          { value: "23,000+", label: "Smart Boards" },
+        ],
         type: "chapter",
         theme: "nexcore-alliance",
+        eraTheme: "student-alliance-global",
+        companyKey: "student-alliance",
         stamps: [
           {
             src: "https://images.unsplash.com/photo-1600880292203-757bb62b4baf?auto=format&fit=crop&w=1400&q=80",
             alt: "Dedicated IT and enterprise software delivery team",
-            caption: "Enterprise IT operations",
+            caption: "11-state scale & IT operations",
             borderAccent: "green",
           },
           {
             src: "https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=1100&q=80",
             alt: "Software engineering team building custom platforms",
-            caption: "Custom software & international work",
+            caption: "Custom software & solutions",
             borderAccent: "orange",
           },
         ],
       },
       {
         year: "2023",
-        headline: "Expansion into Uttar Pradesh",
-        body: "Student Alliance's published geographic expansion reached its fourth state.",
-        stats: [{ value: "4th", label: "state reached" }],
-        badges: ["Uttar Pradesh"],
+        headline: "Global expansion & institutional scale",
+        body: "Student Alliance and IT operations scaled across 11 Indian states and expanding international institutional engagements.",
+        points: [
+          "Consolidated delivery across 11 states in India",
+          "Expanded international education & enterprise engagements",
+        ],
+        stats: [{ value: "11", label: "states served" }],
+        badges: ["11 States"],
         type: "chapter",
         theme: "student-alliance",
+        eraTheme: "student-alliance-global",
+        companyKey: "student-alliance",
         stamps: [
           {
             src: "https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=1200&q=80",
-            alt: "Regional rollout and operations leadership across four states",
-            caption: "Four-state footprint",
+            alt: "Regional rollout and operations leadership across 11 states",
+            caption: "11-state footprint",
             borderAccent: "orange",
           },
         ],
@@ -967,38 +1018,55 @@ export const siteContent = {
         year: "2024",
         dateLabel: "9 December 2024",
         headline: "Nexcore Alliance LLP incorporated",
-        body: "The IT business received its formal LLP identity, focused on enterprise software, AI, SaaS, cloud and digital transformation.",
+        body: "The IT business received its formal LLP identity on 9 December 2024, focused on enterprise software, AI, SaaS, cloud and digital transformation.",
+        points: [
+          "Formal LLP identity incorporated (9 December 2024)",
+          "Focused on enterprise software, AI, SaaS & cloud delivery",
+        ],
         type: "launch",
         theme: "nexcore-alliance",
+        eraTheme: "student-alliance-global",
         companyKey: "nexcore-alliance",
       },
       {
         year: "2025",
-        headline: "Assam and Nexcore Institute",
-        body: "Student Alliance's published footprint expanded into Assam. Nexcore Institute of Technology began its industry-integrated education journey with B.Voc programmes in Data Science & AI and Multimedia & Animation.",
+        headline: "Nexcore Institute of Technology",
+        tagline: "Degrees for a tech-driven future",
+        body: "Nexcore Institute of Technology began its industry-integrated education journey with B.Voc programmes in Data Science & AI and Multimedia & Animation, reaching 11 states overall.",
+        points: [
+          "Industry-led AI & Data Science degrees and B.Voc programmes",
+          "Multimedia & Animation studio tracks with live capstone labs",
+          "Portfolio coaching, mentor guidance & career readiness across 11 states",
+        ],
+        showFirstVisitLink: true,
         badges: [
-          "Assam",
+          "11 States",
           "B.Voc Data Science & AI",
           "B.Voc Multimedia & Animation",
         ],
         type: "launch",
         theme: "nexcore-institute",
+        eraTheme: "nexcore-institute",
         companyKey: "nexcore-institute",
       },
       {
         year: "2026",
         headline: "The Alliance Group ecosystem",
-        body: "Four specialised business verticals, 91 professionals in the latest internal team count, 23,000+ Smart Board installations and an expanding international business footprint.",
+        body: "Four specialised business verticals, 91 professionals in the latest internal team count, 23,000+ Smart Board installations across 11 states and an expanding international footprint.",
+        points: [
+          "Four specialised business verticals across 11 states",
+          "23,000+ Smart Board installations across 2,213 schools",
+          "Growing national & international institutional footprint",
+        ],
         stats: [
           { value: "4", label: "specialised business verticals" },
-          {
-            value: "91",
-            label: "professionals (latest internal team count)",
-          },
+          { value: "11", label: "states" },
           { value: "23,000+", label: "Smart Board installations" },
         ],
         type: "ecosystem",
         theme: "group",
+        eraTheme: "ecosystem",
+        companyKey: "alliance-group",
       },
     ] satisfies TimelineItem[],
   },

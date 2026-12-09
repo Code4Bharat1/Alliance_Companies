@@ -3,18 +3,20 @@
 import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { siteContent, type JourneyItem } from "@/data/content";
+import {
+  leadershipData,
+  splitDesignationIntoTwoLines,
+  splitNameIntoTwoLines,
+} from "@/data/leadership";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
-import { scrollToSection } from "@/lib/scroll";
 import { SignatureStroke } from "@/components/ui/SignatureStroke";
 
-export const BASE_PIN_VH = 350;
+export const BASE_PIN_VH = 250;
 export const FINAL_HOLD_EXTRA_VH = 100;
 export const PIN_LENGTH = `+=${BASE_PIN_VH + FINAL_HOLD_EXTRA_VH}%`;
 export const JOURNEY_TIMELINE_SCALE =
   BASE_PIN_VH / (BASE_PIN_VH + FINAL_HOLD_EXTRA_VH);
-export const FINAL_PANEL_GAP_U = 20;
-export const P_HORIZONTAL_END = 0.72;
-export const P_VERTICAL_END = 0.9; // 18% vertical exit segment, followed by centered hold & zoom-out split
+export const P_HORIZONTAL_END = 1.0;
 
 interface CanvasKeyframe {
   p: number;
@@ -35,16 +37,16 @@ interface CanvasSlotConfig {
   decorative?: boolean;
 }
 
-// Horizontal/2D pan ends at p = 0.72 (slot H + quote T2); 0.72..0.90 is purely vertical to Final Panel
+// Horizontal/2D pan completes at p = 1.0 (slot H + quote T2 dwell), followed by static hold before Companies enters
 const RAW_KEYFRAMES: readonly CanvasKeyframe[] = [
   { p: 0.0, x: 15.0, y: 14.0 },
-  { p: 0.119, x: 0.0, y: 0.0 },
-  { p: 0.231, x: -19.6, y: -9.5 },
-  { p: 0.333, x: -24.0, y: -9.5 }, // Slot C dwell start
-  { p: 0.406, x: -24.0, y: -9.5 }, // Slot C dwell end
-  { p: 0.498, x: -55.5, y: -9.5 },
-  { p: 0.646, x: -115.0, y: -20.5 }, // Slot H dwell start
-  { p: P_HORIZONTAL_END, x: -115.0, y: -20.5 }, // Slot H dwell end / horizontal pan end
+  { p: 0.165, x: 0.0, y: 0.0 },
+  { p: 0.321, x: -19.6, y: -9.5 },
+  { p: 0.463, x: -24.0, y: -9.5 }, // Slot C dwell start
+  { p: 0.564, x: -24.0, y: -9.5 }, // Slot C dwell end
+  { p: 0.692, x: -55.5, y: -9.5 },
+  { p: 0.897, x: -115.0, y: -20.5 }, // Slot H dwell start
+  { p: P_HORIZONTAL_END, x: -115.0, y: -20.5 }, // Slot H dwell end
 ];
 
 const RAW_SLOTS: readonly CanvasSlotConfig[] = [
@@ -160,8 +162,6 @@ const CONFIG = {
   SAFE_BOTTOM_OFFSET_PX: 24,
   PIN_LENGTH,
   P_HORIZONTAL_END,
-  P_VERTICAL_END,
-  FINAL_PANEL_GAP_U,
   minSlotGapU: 1.5,
   sampleStepP: 0.01,
   shrinkStep: 0.92,
@@ -170,31 +170,13 @@ const CONFIG = {
   wipeDuration: 0.6,
   wipeLineStagger: 0.1,
   panelReveal: {
-    centerThresholdRatio: 0.25,
     wipeDuration: 0.7,
     wipeStagger: 0.08,
     accentDelay: 0.35,
     accentDuration: 0.55,
-    buttonDelay: 0.55,
-    buttonDuration: 0.35,
   },
-  panelConverge: {
-    startP: 0.76, // Starts converging inward from left & right as Final Panel rises into view
-    opacityEndP: 0.82, // Reaches full opacity early so the inward glide is clearly visible
-    endP: P_VERTICAL_END, // Meets and locks cleanly in the center at 0.90
-    distanceVw: 38,
-  },
-  panelExit: {
-    startP: 0.93, // Brief centered hold 0.90..0.93, then zoom-out & split 0.93..1.00
-    endP: 1.0,
-    scale: 0.78,
-    pinnedEndOpacity: 1, // Stay visible at full opacity while incoming sheet covers it
-    edgeMarginVw: 3, // Matches side photo edge spacing (3vw) from both left & right edges
-    photoWidthVw: 15,
-    photoGapVw: 3.6, // Clean gap between zoomed-out side photos and split text columns
-  },
-  t1NormalFade: { start: 0.37, end: 0.421 },
-  t1EmphasisFade: { start: 0.425, end: 0.555 },
+  t1NormalFade: { start: 0.514, end: 0.585 },
+  t1EmphasisFade: { start: 0.59, end: 0.771 },
   get keyframes(): readonly CanvasKeyframe[] {
     return RAW_KEYFRAMES.map((kf) => ({
       p: kf.p,
@@ -209,7 +191,7 @@ const CONFIG = {
     }));
   },
   textSlots: {
-    heading: { x: -5 * 0.78, y: -7, w: 40, h: 15 },
+    heading: { x: -6 * 0.78, y: -2.5, w: 32, h: 16 },
     t1: { x: 68.2 * 0.78, y: 13.5, w: 15.9, h: 6.5, fontSizeU: 1.4 },
     t2: { x: 164.5 * 0.78, y: 47.7, w: 27.7, h: 4.8 },
   },
@@ -297,7 +279,7 @@ const JOURNEY_FINAL_STATS: readonly JourneyFinalStatSpec[] = [
     accent: "#BFF0C9",
   },
   {
-    value: 5,
+    value: 11,
     suffix: "",
     useCommas: false,
     label: "states",
@@ -320,38 +302,48 @@ function formatJourneyStat(
 function FinalStatsBar({ reducedMotion }: { reducedMotion: boolean }) {
   return (
     <div
-      className="w-full rounded-none shadow-[0_-8px_24px_rgba(21,101,168,0.18)]"
+      className="w-full rounded-none shadow-[0_-8px_24px_rgba(21,101,168,0.18)] pt-4 pb-[calc(24px+env(safe-area-inset-bottom))] px-4 md:py-7 md:px-[clamp(16px,4vw,64px)]"
       style={{
         background:
           "linear-gradient(90deg, var(--stats-blue-start) 0%, var(--stats-blue-end) 100%)",
-        padding: "28px clamp(16px, 4vw, 64px)",
       }}
     >
-      <div className="mx-auto w-full grid grid-cols-2 gap-y-5 gap-x-3 md:grid-cols-5 md:gap-0 md:divide-x md:divide-white/35">
-        {JOURNEY_FINAL_STATS.map((stat, idx) => (
-          <div
-            key={stat.label}
-            className={`flex flex-col items-center justify-center text-center px-2 ${
-              idx === 4 ? "col-span-2 md:col-span-1" : ""
-            }`}
-          >
-            <p
-              data-journey-stat-idx={idx}
-              className="font-sans font-bold tracking-tight leading-[1.05] text-[clamp(28px,8vw,40px)] md:text-[clamp(32px,3.4vw,58px)]"
-              style={{ color: "#FFFFFF" }}
+      <div className="mx-auto w-full grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-0 md:grid-cols-5 md:divide-x md:divide-white/35">
+        {JOURNEY_FINAL_STATS.map((stat, idx) => {
+          const mobileCellClasses =
+            idx === 0
+              ? "border-r border-b border-white/20 py-3.5 px-2 md:border-r-0 md:border-b-0 md:py-0"
+              : idx === 1
+                ? "border-b border-white/20 py-3.5 px-2 md:border-b-0 md:py-0"
+                : idx === 2
+                  ? "border-r border-b border-white/20 py-3.5 px-2 md:border-r-0 md:border-b-0 md:py-0"
+                  : idx === 3
+                    ? "border-b border-white/20 py-3.5 px-2 md:border-b-0 md:py-0"
+                    : "col-span-2 pt-3.5 pb-1 px-2 md:col-span-1 md:py-0";
+
+          return (
+            <div
+              key={stat.label}
+              className={`min-w-0 flex flex-col items-center justify-center text-center ${mobileCellClasses}`}
             >
-              {reducedMotion
-                ? formatJourneyStat(stat.value, stat.useCommas, stat.suffix)
-                : "0"}
-            </p>
-            <p
-              className="mt-1 font-medium text-[clamp(12px,3.2vw,14px)] md:text-[clamp(12px,1vw,17px)] leading-snug"
-              style={{ color: "rgba(255, 255, 255, 0.92)" }}
-            >
-              {stat.label}
-            </p>
-          </div>
-        ))}
+              <p
+                data-journey-stat-idx={idx}
+                className="font-sans font-bold tracking-tight leading-[1.05] text-[clamp(26px,7.5vw,38px)] md:text-[clamp(32px,3.4vw,58px)]"
+                style={{ color: "#FFFFFF" }}
+              >
+                {reducedMotion
+                  ? formatJourneyStat(stat.value, stat.useCommas, stat.suffix)
+                  : "0"}
+              </p>
+              <p
+                className="mt-1.5 font-medium text-[clamp(11px,3vw,13px)] md:text-[clamp(12px,1vw,17px)] leading-snug max-w-[18ch] md:max-w-none"
+                style={{ color: "rgba(255, 255, 255, 0.92)" }}
+              >
+                {stat.label}
+              </p>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -909,7 +901,6 @@ export function JourneyGallery() {
       };
 
       let currentUnitPx = computeUnit(stage.clientHeight || window.innerHeight);
-      let panelTopPx = 0;
 
       const applyFittedLayout = (logWarnings: boolean) => {
         const stageHeight = stage.clientHeight || window.innerHeight;
@@ -917,8 +908,11 @@ export function JourneyGallery() {
         currentUnitPx = computeUnit(stageHeight);
         section.style.setProperty("--u", `${currentUnitPx}px`);
 
-        const { items, safeTopU, safeBottomU, maxOldBottomU } =
-          computeFittedLayouts(stageHeight, currentUnitPx, keyframes);
+        const { items, safeTopU, safeBottomU } = computeFittedLayouts(
+          stageHeight,
+          currentUnitPx,
+          keyframes
+        );
 
         let fittedRightEdge = 0;
         items.forEach((layout, key) => {
@@ -936,21 +930,10 @@ export function JourneyGallery() {
           rightmostSlotEdgeU = fittedRightEdge;
         }
 
-        // Position Final Panel group directly below the lowest old item + GAP, horizontally centred at clamped x_end
-        const panelLeftU = -getEndCanvasXU(currentUnitPx);
-        const panelTopU = maxOldBottomU + CONFIG.FINAL_PANEL_GAP_U;
-        const panelWidthU = window.innerWidth / currentUnitPx;
-        const panelHeightU = clipHeight / currentUnitPx;
+        const clampedEndX = getEndCanvasXU(currentUnitPx);
 
-        panelTopPx = panelTopU * currentUnitPx;
-
-        panelGroup.style.left = `calc(${panelLeftU} * var(--u))`;
-        panelGroup.style.top = `${panelTopPx}px`;
-        panelGroup.style.width = `${window.innerWidth}px`;
-        panelGroup.style.height = `${clipHeight}px`;
-
-        canvas.style.minWidth = `${Math.max(210 * currentUnitPx, panelLeftU * currentUnitPx + window.innerWidth)}px`;
-        canvas.style.minHeight = `${panelTopPx + clipHeight + 40}px`;
+        canvas.style.minWidth = `${Math.max(210 * currentUnitPx, -clampedEndX * currentUnitPx + window.innerWidth)}px`;
+        canvas.style.minHeight = `${clipHeight}px`;
 
         if (logWarnings && process.env.NODE_ENV === "development") {
           items.forEach((item) => {
@@ -959,18 +942,6 @@ export function JourneyGallery() {
             if (topEdge < safeTopU - 0.05 || bottomEdge > safeBottomU + 0.05) {
               console.warn(
                 `[JourneyGallery] "${item.name}" violates safe vertical band (${topEdge.toFixed(2)}u..${bottomEdge.toFixed(2)}u vs ${safeTopU.toFixed(2)}u..${safeBottomU.toFixed(2)}u).`
-              );
-            }
-
-            // Verify no old item intersects the final panel group rectangle
-            const itemTop = item.y - item.headroomU;
-            const overlapX =
-              item.x < panelLeftU + panelWidthU && item.x + item.w > panelLeftU;
-            const overlapY =
-              itemTop < panelTopU + panelHeightU && item.y + item.h > panelTopU;
-            if (overlapX && overlapY) {
-              console.warn(
-                `[JourneyGallery] "${item.name}" intersects Final Panel group rectangle on canvas.`
               );
             }
           });
@@ -990,9 +961,7 @@ export function JourneyGallery() {
       });
 
       // Scrubbed canvas timeline:
-      // 0.00 -> 0.72: horizontal/2D pan to slot H + quote T2
-      // 0.72 -> 0.90: purely vertical exit until Final Panel is centred in stage (y = -panelTopPx)
-      // 0.90 -> 1.00: ~32vh static hold before pin releases
+      // 0.00 -> 1.00: horizontal/2D pan to slot H + quote T2 dwell
       const tl = gsap.timeline({
         defaults: { ease: "none" },
       });
@@ -1071,22 +1040,15 @@ export function JourneyGallery() {
         );
       }
 
-      // Purely vertical last segment (0.72 -> 0.90) bringing Final Panel into stage center
-      tl.to(
-        canvas,
-        {
-          x: () => getEndCanvasXU(u()) * u(),
-          y: () => -panelTopPx,
-          duration: CONFIG.P_VERTICAL_END - CONFIG.P_HORIZONTAL_END,
-          ease: "none",
-          immediateRender: false,
-          force3D: true,
-        },
-        CONFIG.P_HORIZONTAL_END
-      );
+      tl.set({}, {}, 1.0);
 
-      // 0.76 -> 0.90: left & right sides enter from outside edges and meet in the middle;
-      // 0.90 -> 1.00: static centered hold (~32vh) keeping the panel visible until Companies arrives
+      // Wrap 250vh sequence inside masterTl + append 100vh static hold at full opacity before Companies enters
+      tl.duration(JOURNEY_TIMELINE_SCALE);
+      const masterTl = gsap.timeline({ defaults: { ease: "none" } });
+      masterTl.add(tl, 0);
+      masterTl.set({}, {}, 1.0);
+
+      // Leadership section entrance (left-to-right & right-to-left converge) + exit (left/right split & scale out)
       const splitLeftTargets = gsap.utils.toArray<HTMLElement>(
         ".final-split-left",
         panelGroup
@@ -1095,66 +1057,8 @@ export function JourneyGallery() {
         ".final-split-right",
         panelGroup
       );
-
-      const { panelConverge } = CONFIG;
-      const moveDur = panelConverge.endP - panelConverge.startP;
-      const fadeDur = panelConverge.opacityEndP - panelConverge.startP;
-
-      if (splitLeftTargets.length) {
-        tl.fromTo(
-          splitLeftTargets,
-          { x: () => -(window.innerWidth * panelConverge.distanceVw) / 100 },
-          {
-            x: 0,
-            duration: moveDur,
-            ease: "power2.out",
-            force3D: true,
-          },
-          panelConverge.startP
-        );
-        tl.fromTo(
-          splitLeftTargets,
-          { opacity: 0 },
-          {
-            opacity: 1,
-            duration: fadeDur,
-            ease: "power1.out",
-          },
-          panelConverge.startP
-        );
-      }
-
-      if (splitRightTargets.length) {
-        tl.fromTo(
-          splitRightTargets,
-          { x: () => (window.innerWidth * panelConverge.distanceVw) / 100 },
-          {
-            x: 0,
-            duration: moveDur,
-            ease: "power2.out",
-            force3D: true,
-          },
-          panelConverge.startP
-        );
-        tl.fromTo(
-          splitRightTargets,
-          { opacity: 0 },
-          {
-            opacity: 1,
-            duration: fadeDur,
-            ease: "power1.out",
-          },
-          panelConverge.startP
-        );
-      }
-
-      // 0.90 -> 0.93: brief centered hold;
-      // 0.93 -> 1.00: zoom out + split toward left & right sides while keeping 3vw edge spacing
       const exitPhotoLeft = panelGroup.querySelector<HTMLElement>(
         ".final-exit-photo-left"
-      );
-      const exitPhotoRight = panelGroup.querySelector<HTMLElement>(
-        ".final-exit-photo-right"
       );
       const exitTextLeft = panelGroup.querySelector<HTMLElement>(
         ".final-exit-text-left"
@@ -1163,87 +1067,80 @@ export function JourneyGallery() {
         ".final-exit-text-right"
       );
 
-      const { panelExit } = CONFIG;
-      const exitDur = panelExit.endP - panelExit.startP;
-
-      const getCenterBoxBounds = () => {
-        const vw = window.innerWidth;
-        const boxW = Math.min(vw * 0.52, 760);
-        return {
-          vw,
-          left: (vw - boxW) / 2,
-          right: (vw + boxW) / 2,
-        };
-      };
-
-      const innerEdgeVw =
-        panelExit.edgeMarginVw +
-        panelExit.photoWidthVw * panelExit.scale +
-        panelExit.photoGapVw;
-
-      if (exitPhotoLeft) {
-        gsap.set(exitPhotoLeft, {
-          scale: 1,
-          opacity: 1,
-          transformOrigin: "left center",
-        });
-        tl.to(
-          exitPhotoLeft,
+      if (splitLeftTargets.length) {
+        gsap.fromTo(
+          splitLeftTargets,
           {
-            scale: panelExit.scale,
-            opacity: panelExit.pinnedEndOpacity,
-            duration: exitDur,
-            ease: "power2.inOut",
-            immediateRender: false,
+            x: () => -(window.innerWidth * 0.24),
+            opacity: 0,
             force3D: true,
           },
-          panelExit.startP
+          {
+            x: 0,
+            opacity: 1,
+            ease: "power2.out",
+            force3D: true,
+            scrollTrigger: {
+              trigger: panelGroup,
+              start: "top 95%",
+              end: "top 15%",
+              scrub: 0.6,
+              invalidateOnRefresh: true,
+            },
+          }
         );
       }
 
-      if (exitPhotoRight) {
-        gsap.set(exitPhotoRight, {
-          scale: 1,
-          opacity: 1,
-          transformOrigin: "right center",
-        });
-        tl.to(
-          exitPhotoRight,
+      if (splitRightTargets.length) {
+        gsap.fromTo(
+          splitRightTargets,
           {
-            scale: panelExit.scale,
-            opacity: panelExit.pinnedEndOpacity,
-            duration: exitDur,
-            ease: "power2.inOut",
-            immediateRender: false,
+            x: () => window.innerWidth * 0.24,
+            opacity: 0,
             force3D: true,
           },
-          panelExit.startP
+          {
+            x: 0,
+            opacity: 1,
+            ease: "power2.out",
+            force3D: true,
+            scrollTrigger: {
+              trigger: panelGroup,
+              start: "top 95%",
+              end: "top 15%",
+              scrub: 0.6,
+              invalidateOnRefresh: true,
+            },
+          }
         );
       }
 
-      if (exitTextLeft) {
-        gsap.set(exitTextLeft, {
+      const exitLeftGroup = [exitPhotoLeft, exitTextLeft].filter(
+        Boolean
+      ) as HTMLElement[];
+      if (exitLeftGroup.length) {
+        gsap.set(exitLeftGroup, {
           x: 0,
           scale: 1,
           opacity: 1,
           transformOrigin: "left center",
+          force3D: true,
         });
-        tl.to(
-          exitTextLeft,
-          {
-            x: () => {
-              const { vw, left } = getCenterBoxBounds();
-              return (vw * innerEdgeVw) / 100 - left;
-            },
-            scale: panelExit.scale,
-            opacity: panelExit.pinnedEndOpacity,
-            duration: exitDur,
-            ease: "power2.inOut",
-            immediateRender: false,
-            force3D: true,
+        gsap.to(exitLeftGroup, {
+          x: () => -(window.innerWidth * 0.16),
+          scale: 0.82,
+          opacity: 0.15,
+          ease: "power2.inOut",
+          immediateRender: false,
+          force3D: true,
+          scrollTrigger: {
+            trigger: panelGroup,
+            start: "bottom 92%",
+            end: "bottom 12%",
+            scrub: 0.6,
+            invalidateOnRefresh: true,
           },
-          panelExit.startP
-        );
+        });
       }
 
       if (exitTextRight) {
@@ -1252,57 +1149,44 @@ export function JourneyGallery() {
           scale: 1,
           opacity: 1,
           transformOrigin: "right center",
+          force3D: true,
         });
-        tl.to(
-          exitTextRight,
-          {
-            x: () => {
-              const { vw, right } = getCenterBoxBounds();
-              return (vw * (100 - innerEdgeVw)) / 100 - right;
-            },
-            scale: panelExit.scale,
-            opacity: panelExit.pinnedEndOpacity,
-            duration: exitDur,
-            ease: "power2.inOut",
-            immediateRender: false,
-            force3D: true,
+        gsap.to(exitTextRight, {
+          x: () => window.innerWidth * 0.16,
+          scale: 0.82,
+          opacity: 0.15,
+          ease: "power2.inOut",
+          immediateRender: false,
+          force3D: true,
+          scrollTrigger: {
+            trigger: panelGroup,
+            start: "bottom 92%",
+            end: "bottom 12%",
+            scrub: 0.6,
+            invalidateOnRefresh: true,
           },
-          panelExit.startP
-        );
+        });
       }
 
-      tl.set({}, {}, 1.0);
-
-      // Wrap 350vh sequence inside masterTl + append 100vh static hold at full opacity
-      tl.duration(JOURNEY_TIMELINE_SCALE);
-      const masterTl = gsap.timeline({ defaults: { ease: "none" } });
-      masterTl.add(tl, 0);
-      masterTl.set({}, {}, 1.0);
-
-      // Time-based text reveal timeline (~0.9s) for Final Panel headline/copy/button
+      // Time-based reveal timeline for cover-mask wipe & italic orange accent
       const finalWipeMasks = gsap.utils.toArray<HTMLElement>(
         ".final-cover-mask",
         panelGroup
       );
-      const finalAccentWord = panelGroup.querySelector<HTMLElement>(
-        ".final-accent-word"
-      );
-      const finalCtaBtn = panelGroup.querySelector<HTMLElement>(
-        ".final-cta-btn"
+      const finalAccentWords = gsap.utils.toArray<HTMLElement>(
+        ".final-accent-word",
+        panelGroup
       );
 
       gsap.set(finalWipeMasks, {
         clipPath: "inset(0 0% 0 0)",
         autoAlpha: 1,
       });
-      if (finalAccentWord) {
-        gsap.set(finalAccentWord, {
+      if (finalAccentWords.length) {
+        gsap.set(finalAccentWords, {
           clipPath: "inset(0 100% 0 0)",
           autoAlpha: 0,
         });
-      }
-      if (finalCtaBtn) {
-        gsap.set(finalCtaBtn, { autoAlpha: 0 });
       }
 
       const { panelReveal } = CONFIG;
@@ -1324,37 +1208,36 @@ export function JourneyGallery() {
             stagger: maskStagger,
             ease: "power3.out",
           },
-          0
+          0.08
         );
-        panelTextTl.set(finalWipeMasks, { autoAlpha: 0 }, wipeTotal);
+        panelTextTl.set(finalWipeMasks, { autoAlpha: 0 }, 0.08 + wipeTotal);
       }
 
-      if (finalAccentWord) {
+      if (finalAccentWords.length) {
         panelTextTl.fromTo(
-          finalAccentWord,
+          finalAccentWords,
           { clipPath: "inset(0 100% 0 0)", autoAlpha: 0 },
           {
             clipPath: "inset(0 0% 0 0)",
             autoAlpha: 1,
             duration: panelReveal.accentDuration,
+            stagger: 0.08,
             ease: "power3.out",
           },
           panelReveal.accentDelay
         );
       }
 
-      if (finalCtaBtn) {
-        panelTextTl.fromTo(
-          finalCtaBtn,
-          { autoAlpha: 0 },
-          {
-            autoAlpha: 1,
-            duration: panelReveal.buttonDuration,
-            ease: "power2.out",
-          },
-          panelReveal.buttonDelay
-        );
-      }
+      const panelEnterSt = ScrollTrigger.create({
+        trigger: panelGroup,
+        start: "top 75%",
+        once: true,
+        invalidateOnRefresh: true,
+        onEnter: () => panelTextTl.play(),
+        onRefresh: (self) => {
+          if (self.progress > 0 || self.isActive) panelTextTl.play();
+        },
+      });
 
       // Time-based highlighter-wipe reveals for canvas labels & T2
       type WipeController = {
@@ -1456,8 +1339,6 @@ export function JourneyGallery() {
         wipes.push({ slotX, enterP, active: false, timeline: wipeTl });
       });
 
-      let panelTextActive = false;
-
       const syncProgress = (progress: number, isSectionInView: boolean) => {
         wipes.forEach((w) => {
           const shouldBeActive =
@@ -1470,23 +1351,6 @@ export function JourneyGallery() {
             w.timeline.reverse();
           }
         });
-
-        const stageRect = clipBox.getBoundingClientRect();
-        const panelRect = panelGroup.getBoundingClientRect();
-        const stageCenterY = stageRect.top + stageRect.height / 2;
-        const panelCenterY = panelRect.top + panelRect.height / 2;
-        const withinCenterBand =
-          progress >= CONFIG.P_HORIZONTAL_END &&
-          panelCenterY - stageCenterY <=
-            stageRect.height * panelReveal.centerThresholdRatio;
-
-        if (withinCenterBand && !panelTextActive) {
-          panelTextActive = true;
-          panelTextTl.play();
-        } else if (!withinCenterBand && panelTextActive) {
-          panelTextActive = false;
-          panelTextTl.reverse();
-        }
       };
 
       const onRefreshInit = () => {
@@ -1509,7 +1373,7 @@ export function JourneyGallery() {
 
       ScrollTrigger.create({
         id: "journey-pin",
-        trigger: section,
+        trigger: stage,
         start: "top top",
         end: CONFIG.PIN_LENGTH,
         pin: true,
@@ -1520,52 +1384,32 @@ export function JourneyGallery() {
         animation: masterTl,
         onEnter: (self) => syncProgress(scaledProgress(self.progress), true),
         onEnterBack: (self) => syncProgress(scaledProgress(self.progress), true),
-        onLeave: () => {
-          if (!panelTextActive) {
-            panelTextActive = true;
-            panelTextTl.progress(1);
-          }
-        },
         onLeaveBack: () => syncProgress(0, false),
         onUpdate: (self) =>
           syncProgress(scaledProgress(self.progress), self.isActive),
       });
 
-      // Separate, independent ScrollTrigger + timeline for Desktop Final Stats Bar
+      // Separate, independent ScrollTrigger + timeline for Desktop Stats Bar (inside Overview above Our Journey)
       const desktopStatsBar = desktopStatsBarRef.current;
       const cleanupDesktopStats = desktopStatsBar
         ? attachStatsBarController({
             barEl: desktopStatsBar,
             reducedMotion,
             entranceTrigger: {
-              trigger: section,
-              start: () => {
-                const jp = ScrollTrigger.getById("journey-pin");
-                return jp
-                  ? jp.start +
-                      (jp.end - jp.start) * (0.84 * JOURNEY_TIMELINE_SCALE)
-                  : "bottom bottom";
-              },
+              trigger: panelGroup,
+              start: "top 82%",
             },
             activeTrigger: {
-              trigger: section,
-              start: () => {
-                const jp = ScrollTrigger.getById("journey-pin");
-                return jp
-                  ? jp.start +
-                      (jp.end - jp.start) * (0.82 * JOURNEY_TIMELINE_SCALE)
-                  : "top bottom";
-              },
-              end: () => {
-                const jp = ScrollTrigger.getById("journey-pin");
-                return jp ? jp.end : "bottom top";
-              },
+              trigger: panelGroup,
+              start: "top bottom",
+              end: "bottom top",
             },
           })
         : null;
 
       return () => {
         ScrollTrigger.removeEventListener("refreshInit", onRefreshInit);
+        panelEnterSt.kill();
         panelTextTl.kill();
         cleanupDesktopStats?.();
       };
@@ -1736,11 +1580,9 @@ export function JourneyGallery() {
           ".mobile-final-desc-line",
           mobileFinal
         );
-        const accentWord = mobileFinal.querySelector<HTMLElement>(
-          ".mobile-final-accent"
-        );
-        const ctaEl = mobileFinal.querySelector<HTMLElement>(
-          ".mobile-final-cta"
+        const accentWords = gsap.utils.toArray<HTMLElement>(
+          ".mobile-final-accent",
+          mobileFinal
         );
         const finalImgs = gsap.utils.toArray<HTMLElement>(
           ".mobile-final-img",
@@ -1753,10 +1595,9 @@ export function JourneyGallery() {
         if (finalDescLines.length) {
           gsap.set(finalDescLines, { y: 14, autoAlpha: 0 });
         }
-        if (accentWord) {
-          gsap.set(accentWord, { yPercent: 110, autoAlpha: 0 });
+        if (accentWords.length) {
+          gsap.set(accentWords, { yPercent: 110, autoAlpha: 0 });
         }
-        if (ctaEl) gsap.set(ctaEl, { autoAlpha: 0, y: 14 });
         if (finalImgs.length) gsap.set(finalImgs, { autoAlpha: 0, y: 20, scale: 0.96 });
 
         const mobileFinalTl = gsap.timeline({ paused: true });
@@ -1775,13 +1616,14 @@ export function JourneyGallery() {
           );
         }
 
-        if (accentWord) {
+        if (accentWords.length) {
           mobileFinalTl.to(
-            accentWord,
+            accentWords,
             {
               yPercent: 0,
               autoAlpha: 1,
               duration: 0.52,
+              stagger: 0.06,
               ease: "power3.out",
             },
             0.22
@@ -1799,20 +1641,6 @@ export function JourneyGallery() {
               ease: "power3.out",
             },
             0.26
-          );
-        }
-
-        if (ctaEl) {
-          mobileFinalTl.to(
-            ctaEl,
-            {
-              autoAlpha: 1,
-              y: 0,
-              duration: 0.5,
-              ease: "power3.out",
-              clearProps: "transform",
-            },
-            0.38
           );
         }
 
@@ -2032,18 +1860,20 @@ export function JourneyGallery() {
   }, [reducedMotion]);
 
   const item2015 = siteContent.journey.items[2];
-  const item2024 = siteContent.journey.items[7];
-  const itemFinal = siteContent.journey.items[8];
   const t1EmphasisSet = new Set(
     (item2015.emphasis ?? []).map((w) => normalizeToken(w))
   );
   const t1Words = splitWords(item2015.quote);
   const t2Lines = [
-    "Empowering universities to scale",
-    "enrolments with data and clarity.",
+    "Dedicated enterprise AI, SaaS,",
+    "cloud and Odoo ERP delivery.",
   ];
-  const finalHeadlineWords = splitWords(itemFinal.milestone);
-  const finalDescLines = [itemFinal.quote, siteContent.journey.subtitle];
+  const leaderNameLines = splitNameIntoTwoLines(leadershipData.name);
+  const leaderDesignationLines = splitDesignationIntoTwoLines(
+    leadershipData.designation
+  );
+  const leaderBioLines = leadershipData.bio;
+  const leaderAriaLabel = `${leadershipData.name}, ${leadershipData.designation}`;
   const scaledSlots = CONFIG.slots;
 
   return (
@@ -2054,7 +1884,108 @@ export function JourneyGallery() {
       className="relative z-10 bg-transparent overflow-x-clip"
       style={{ "--u": "1vw" } as React.CSSProperties}
     >
-      {/* DESKTOP (>=1024px, motion enabled): Pinned 100svh stage starting cleanly below the 64px navbar */}
+      {/* DESKTOP (>=1024px, motion enabled): Leadership overview + Stats Bar BEFORE "Our Journey / Fifteen years of momentum" */}
+      {!reducedMotion && (
+        <div
+          ref={panelGroupRef}
+          className="hidden lg:flex relative w-full h-[100svh] pt-16 items-center justify-center overflow-hidden"
+        >
+          {/* Full-width 12-col horizontal row: Left photo + Name/Designation + Expanded Right Bio */}
+          <div className="relative z-10 w-full px-[3vw] lg:px-[4vw] mb-[clamp(96px,14vh,148px)]">
+            <div className="grid grid-cols-12 gap-[clamp(24px,3.2vw,52px)] items-center">
+              {/* Left Director Photo */}
+              <div className="col-span-4 flex items-center">
+                <div className="final-exit-photo-left w-full max-w-[330px] xl:max-w-[380px]">
+                  <div
+                    role="img"
+                    aria-label={leaderAriaLabel}
+                    className="final-split-left relative w-full aspect-[4/5] overflow-hidden rounded-2xl border border-[var(--color-border)]"
+                    style={{
+                      backgroundImage: `url("${leadershipData.photo}")`,
+                      backgroundSize: "281% auto",
+                      backgroundPosition: "100% 59%",
+                      backgroundRepeat: "no-repeat",
+                    }}
+                  />
+                </div>
+              </div>
+
+              {/* Center Name & Designation Column */}
+              <div className="col-span-4">
+                <div className="final-exit-text-left">
+                  <div className="final-split-left space-y-3">
+                    <p
+                      className="font-semibold uppercase tracking-[0.2em] text-[var(--color-orange)]"
+                      style={{ fontSize: "calc(0.75 * var(--u))" }}
+                    >
+                      {leadershipData.eyebrow}
+                    </p>
+                    <h3
+                      className="font-bold tracking-tight text-[var(--color-navy)] leading-[1.04]"
+                      style={{ fontSize: "calc(2.95 * var(--u))" }}
+                    >
+                      {leaderNameLines.map((line, idx) => (
+                        <span
+                          key={`name-${idx}`}
+                          className="relative block overflow-hidden align-bottom"
+                        >
+                          <span className="inline-block">{line}</span>
+                          <span
+                            className="final-cover-mask pointer-events-none absolute inset-0 bg-[var(--color-navy)]"
+                            aria-hidden="true"
+                          />
+                        </span>
+                      ))}
+                      {leaderDesignationLines.map((line, idx) => (
+                        <span
+                          key={`desig-${idx}`}
+                          className="relative block overflow-hidden align-bottom"
+                        >
+                          <span className="final-accent-word inline-block font-serif italic font-normal text-[var(--color-orange)]">
+                            {line}
+                          </span>
+                        </span>
+                      ))}
+                    </h3>
+                  </div>
+                </div>
+              </div>
+
+              {/* Right Expanded Bio Column (fills full remaining width naturally) */}
+              <div className="col-span-4">
+                <div className="final-exit-text-right">
+                  <div className="final-split-right space-y-4">
+                    <div
+                      className="space-y-3.5 text-[var(--color-navy)]/80 leading-[1.52]"
+                      style={{ fontSize: "calc(1.45 * var(--u))" }}
+                    >
+                      {leaderBioLines.map((line, idx) => (
+                        <div key={idx} className="relative overflow-hidden">
+                          <p>{line}</p>
+                          <span
+                            className="final-cover-mask pointer-events-none absolute inset-0 bg-[var(--color-navy)]"
+                            aria-hidden="true"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Full-width edge-to-edge bottom stats bar */}
+          <div
+            ref={desktopStatsBarRef}
+            className="pointer-events-auto absolute inset-x-0 bottom-0 z-20 w-full"
+          >
+            <FinalStatsBar reducedMotion={reducedMotion} />
+          </div>
+        </div>
+      )}
+
+      {/* DESKTOP (>=1024px, motion enabled): Pinned 100svh horizontal gallery starting cleanly below the 64px navbar */}
       {!reducedMotion && (
         <div
           ref={stageRef}
@@ -2089,13 +2020,13 @@ export function JourneyGallery() {
                 <h2
                   id="journey-heading"
                   className="font-bold tracking-tight text-[var(--color-navy)] leading-[1.03]"
-                  style={{ fontSize: "calc(3.4 * var(--u))" }}
+                  style={{ fontSize: "calc(2.95 * var(--u))" }}
                 >
                   {siteContent.journey.title}
                 </h2>
                 <p
                   className="text-[var(--color-navy-muted)] leading-relaxed"
-                  style={{ fontSize: "calc(1.05 * var(--u))" }}
+                  style={{ fontSize: "calc(0.98 * var(--u))" }}
                 >
                   {siteContent.journey.subtitle}
                 </p>
@@ -2174,11 +2105,11 @@ export function JourneyGallery() {
                       />
                     </div>
 
-                    {/* Visually hidden quote, revealed on hover/focus tooltip for non-T1/T2 slots */}
+                    {/* Visually hidden quote for screen readers (never renders overlapping hover tooltips) */}
                     {!isDecorative &&
                       slotCfg.slot !== "C" &&
                       slotCfg.slot !== "H" && (
-                        <blockquote className="sr-only group-hover:not-sr-only group-focus-within:not-sr-only group-hover:absolute group-focus-within:absolute left-0 top-full mt-2 z-30 w-64 rounded-xl border border-[var(--color-border)] bg-white/95 p-3 font-serif italic text-sm text-[var(--color-navy)] backdrop-blur-sm">
+                        <blockquote className="sr-only">
                           “{item.quote}”
                         </blockquote>
                       )}
@@ -2246,134 +2177,6 @@ export function JourneyGallery() {
                 ))}
               </blockquote>
 
-              {/* Final Panel group ON the canvas directly below the last items */}
-              <div
-                ref={panelGroupRef}
-                className="absolute flex items-center justify-center"
-              >
-                {/* Left side image anchored at 3vw, positioned clear above bottom stats bar */}
-                <div
-                  className="final-fade-left pointer-events-none absolute left-[3vw] top-[40%] -translate-y-1/2 w-[15vw] max-h-[calc(100%-150px)] aspect-[4/5]"
-                  aria-hidden="true"
-                >
-                  <div className="final-exit-photo-left relative h-full w-full">
-                    <div className="final-split-left relative h-full w-full overflow-hidden rounded-2xl border border-[var(--color-border)]">
-                      <Image
-                        src={siteContent.journey.items[0].image}
-                        alt=""
-                        fill
-                        sizes="15vw"
-                        className="object-cover"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Right side image anchored at 3vw, positioned clear above bottom stats bar */}
-                <div
-                  className="final-fade-right pointer-events-none absolute right-[3vw] top-[40%] -translate-y-1/2 w-[15vw] max-h-[calc(100%-150px)] aspect-[4/5]"
-                  aria-hidden="true"
-                >
-                  <div className="final-exit-photo-right relative h-full w-full">
-                    <div className="final-split-right relative h-full w-full overflow-hidden rounded-2xl border border-[var(--color-border)]">
-                      <Image
-                        src={item2024.image}
-                        alt=""
-                        fill
-                        sizes="15vw"
-                        className="object-cover"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Centred two-column Final Panel */}
-                <div className="relative z-10 w-[min(52vw,760px)] mb-[clamp(88px,13vh,138px)]">
-                  <div className="grid grid-cols-12 gap-8 items-end">
-                    <div className="final-split-left col-span-7">
-                      <div className="final-exit-text-left">
-                        <div className="final-fade-left space-y-3">
-                          <p
-                            className="font-semibold uppercase tracking-[0.2em] text-[var(--color-orange)]"
-                            style={{ fontSize: "calc(0.75 * var(--u))" }}
-                          >
-                            {itemFinal.year}
-                          </p>
-                          <h3
-                            className="font-bold tracking-tight text-[var(--color-navy)] leading-[1.04]"
-                            style={{ fontSize: "calc(3.15 * var(--u))" }}
-                          >
-                            {finalHeadlineWords.map((word, idx) => {
-                              const isAccent =
-                                idx === finalHeadlineWords.length - 1;
-                              return (
-                                <span
-                                  key={`${word}-${idx}`}
-                                  className="relative inline-block mr-[0.24em] overflow-hidden align-bottom"
-                                >
-                                  <span
-                                    className={
-                                      isAccent
-                                        ? "final-accent-word inline-block font-serif italic font-normal text-[var(--color-orange)]"
-                                        : "inline-block"
-                                    }
-                                  >
-                                    {word}
-                                  </span>
-                                  {!isAccent && (
-                                    <span
-                                      className="final-cover-mask pointer-events-none absolute inset-0 bg-[var(--color-navy)]"
-                                      aria-hidden="true"
-                                    />
-                                  )}
-                                </span>
-                              );
-                            })}
-                          </h3>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="final-split-right col-span-5">
-                      <div className="final-exit-text-right">
-                        <div className="final-fade-right space-y-5">
-                          <div
-                            className="space-y-1.5 text-[var(--color-navy-muted)] leading-relaxed"
-                            style={{ fontSize: "calc(0.95 * var(--u))" }}
-                          >
-                            {finalDescLines.map((line, idx) => (
-                              <div key={idx} className="relative overflow-hidden">
-                                <p>{line}</p>
-                                <span
-                                  className="final-cover-mask pointer-events-none absolute inset-0 bg-[var(--color-navy)]"
-                                  aria-hidden="true"
-                                />
-                              </div>
-                            ))}
-                          </div>
-
-                          <button
-                            type="button"
-                            onClick={() => scrollToSection("#companies")}
-                            className="final-cta-btn inline-flex items-center gap-2.5 rounded-full bg-[var(--color-navy)] px-6 py-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-[var(--color-orange)] cursor-pointer"
-                          >
-                            <span>{siteContent.nav.ctaLabel}</span>
-                            <span aria-hidden="true">↓</span>
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Full-width edge-to-edge bottom stats bar inside Final Panel */}
-                <div
-                  ref={desktopStatsBarRef}
-                  className="pointer-events-auto absolute inset-x-0 bottom-0 z-20 w-full"
-                >
-                  <FinalStatsBar reducedMotion={reducedMotion} />
-                </div>
-              </div>
             </div>
           </div>
         </div>
@@ -2384,8 +2187,71 @@ export function JourneyGallery() {
         ref={mobileStackRef}
         className={reducedMotion ? "block" : "lg:hidden"}
       >
-        {/* MOBILE (<768px) ONLY: Vertical Flexbox Timeline */}
+        {/* MOBILE (<768px) ONLY: Leadership card + Stats Bar BEFORE "Our Journey" */}
         <div className="block md:hidden w-full">
+          <div className="mx-auto max-w-xl pt-16 pb-6 px-4 sm:px-6">
+            <div
+              ref={phoneTimelineFinalRef}
+              className="phone-timeline-final flex flex-col gap-3"
+            >
+                <div className="flex flex-wrap items-center justify-center gap-2">
+                  <span
+                    className="inline-flex items-center rounded-full px-3.5 py-1 text-xs font-bold uppercase tracking-[0.08em] text-white"
+                    style={{
+                      background: MOBILE_TIMELINE_ACCENTS[0].pillBg,
+                      boxShadow: MOBILE_TIMELINE_ACCENTS[0].pillShadow,
+                    }}
+                  >
+                    {leadershipData.eyebrow}
+                  </span>
+                </div>
+
+                <div className="flex flex-col items-center text-center gap-4 rounded-2xl border border-[var(--color-border)] bg-white p-5 shadow-[0_12px_32px_-12px_rgba(11,31,58,0.14)]">
+                  {/* 1. Centered Director Photo */}
+                  <div
+                    role="img"
+                    aria-label={leaderAriaLabel}
+                    className="relative mx-auto aspect-[4/5] w-full max-w-[260px] overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-gallery-bg)]"
+                    style={{
+                      backgroundImage: `url("${leadershipData.photo}")`,
+                      backgroundSize: "281% auto",
+                      backgroundPosition: "100% 59%",
+                      backgroundRepeat: "no-repeat",
+                    }}
+                  />
+
+                  {/* 2. Person's Name & Designation directly below photo */}
+                  <h3 className="text-2xl font-extrabold tracking-tight text-[var(--color-navy)] leading-[1.08]">
+                    {leaderNameLines.map((line, idx) => (
+                      <span key={`m-name-${idx}`} className="block">
+                        {line}
+                      </span>
+                    ))}
+                    {leaderDesignationLines.map((line, idx) => (
+                      <span
+                        key={`m-desig-${idx}`}
+                        className="block mt-0.5 font-serif italic font-normal text-[var(--color-orange)]"
+                      >
+                        {line}
+                      </span>
+                    ))}
+                  </h3>
+
+                  {/* 3. Bio / Description below name */}
+                  <div className="flex flex-col gap-2 text-[15px] text-[var(--color-navy)]/80 leading-relaxed">
+                    {leaderBioLines.map((line, idx) => (
+                      <p key={idx}>{line}</p>
+                    ))}
+                  </div>
+                </div>
+            </div>
+          </div>
+
+          {/* Mobile (<768px) full-width edge-to-edge stats bar */}
+          <div ref={phoneStatsBarRef} className="w-full">
+            <FinalStatsBar reducedMotion={reducedMotion} />
+          </div>
+
           <div className="mx-auto max-w-xl pt-12 pb-8 px-4 sm:px-6">
           <div className="text-center space-y-3">
             <p className="phone-journey-intro text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-blue)]">
@@ -2492,113 +2358,77 @@ export function JourneyGallery() {
                 </article>
               );
             })}
+          </div>
+          </div>
+        </div>
 
-            {/* Culminating Mobile Timeline Node ("Today — Four ventures, one shared standard") */}
+        {/* TABLET (768px–1023px) & REDUCED MOTION FALLBACK: Leadership + Stats Bar BEFORE "Our Journey" */}
+        <div className="hidden md:block w-full">
+          <div className="mx-auto max-w-7xl pt-16 sm:pt-24 pb-10 sm:pb-14 px-6 sm:px-10">
             <div
-              ref={phoneTimelineFinalRef}
-              className="phone-timeline-final relative flex items-start gap-3.5"
+              ref={mobileFinalRef}
+              className="grid grid-cols-12 gap-8 items-center"
             >
-              <div className="shrink-0 w-7 flex justify-center pt-1.5">
-                <span
-                  aria-hidden="true"
-                  className="relative z-10 block h-3.5 w-3.5 rounded-full border-[2.5px] border-white"
+              <div className="col-span-4">
+                <div
+                  role="img"
+                  aria-label={leaderAriaLabel}
+                  className="mobile-final-img relative aspect-[4/5] w-full max-w-[320px] overflow-hidden rounded-2xl border border-[var(--color-border)] bg-white"
                   style={{
-                    backgroundColor: MOBILE_TIMELINE_ACCENTS[0].color,
-                    boxShadow: `0 0 0 4px ${MOBILE_TIMELINE_ACCENTS[0].dotHalo}`,
+                    backgroundImage: `url("${leadershipData.photo}")`,
+                    backgroundSize: "281% auto",
+                    backgroundPosition: "100% 59%",
+                    backgroundRepeat: "no-repeat",
                   }}
                 />
               </div>
 
-              <div className="flex-1 min-w-0 flex flex-col gap-2.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span
-                    className="inline-flex items-center rounded-full px-3.5 py-1 text-xs font-bold uppercase tracking-[0.08em] text-white"
-                    style={{
-                      background: MOBILE_TIMELINE_ACCENTS[0].pillBg,
-                      boxShadow: MOBILE_TIMELINE_ACCENTS[0].pillShadow,
-                    }}
-                  >
-                    {itemFinal.year}
-                  </span>
+              <div className="col-span-8 space-y-5">
+                <div className="space-y-3">
+                  <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--color-orange)]">
+                    {leadershipData.eyebrow}
+                  </p>
+                  <h3 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-[var(--color-navy)] leading-[1.04]">
+                    {leaderNameLines.map((line, idx) => (
+                      <span
+                        key={`t-name-${idx}`}
+                        className="relative block overflow-hidden align-bottom"
+                      >
+                        <span className="mobile-final-word inline-block">
+                          {line}
+                        </span>
+                      </span>
+                    ))}
+                    {leaderDesignationLines.map((line, idx) => (
+                      <span
+                        key={`t-desig-${idx}`}
+                        className="relative block overflow-hidden align-bottom"
+                      >
+                        <span className="mobile-final-accent inline-block font-serif italic font-normal text-[var(--color-orange)]">
+                          {line}
+                        </span>
+                      </span>
+                    ))}
+                  </h3>
                 </div>
 
-                <div className="flex flex-col gap-3.5 rounded-2xl border border-[var(--color-border)] bg-white p-4 shadow-[0_12px_32px_-12px_rgba(11,31,58,0.14)]">
-                  <h3 className="text-2xl font-extrabold tracking-tight text-[var(--color-navy)] leading-[1.08]">
-                    {finalHeadlineWords.map((word, idx) => {
-                      const isAccent = idx === finalHeadlineWords.length - 1;
-                      return (
-                        <span
-                          key={`${word}-${idx}`}
-                          className="inline-block mr-[0.22em]"
-                        >
-                          <span
-                            className={
-                              isAccent
-                                ? "font-serif italic font-normal text-[var(--color-orange)]"
-                                : ""
-                            }
-                          >
-                            {word}
-                          </span>
-                        </span>
-                      );
-                    })}
-                  </h3>
-
-                  <div className="flex flex-col gap-1.5 text-sm text-[var(--color-navy-muted)] leading-relaxed">
-                    {finalDescLines.map((line, idx) => (
-                      <p key={idx}>{line}</p>
-                    ))}
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-gallery-bg)]">
-                      <Image
-                        src={siteContent.journey.items[0].image}
-                        alt={siteContent.journey.items[0].alt}
-                        fill
-                        loading="lazy"
-                        sizes="42vw"
-                        className="object-cover"
-                      />
+                <div className="space-y-3 text-lg sm:text-xl text-[var(--color-navy)]/80 leading-relaxed">
+                  {leaderBioLines.map((line, idx) => (
+                    <div key={idx} className="relative overflow-hidden">
+                      <p className="mobile-final-desc-line">{line}</p>
                     </div>
-                    <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-gallery-bg)]">
-                      <Image
-                        src={item2024.image}
-                        alt={item2024.alt}
-                        fill
-                        loading="lazy"
-                        sizes="42vw"
-                        className="object-cover"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="pt-0.5">
-                    <button
-                      type="button"
-                      onClick={() => scrollToSection("#companies")}
-                      className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[var(--color-navy)] px-5 py-2.5 text-sm font-semibold text-white transition-colors duration-200 hover:bg-[var(--color-orange)] cursor-pointer"
-                    >
-                      <span>{siteContent.nav.ctaLabel}</span>
-                      <span aria-hidden="true">↓</span>
-                    </button>
-                  </div>
+                  ))}
                 </div>
               </div>
             </div>
           </div>
-        </div>
 
-          {/* Mobile (<768px) full-width edge-to-edge stats bar */}
-          <div ref={phoneStatsBarRef} className="w-full">
+          {/* Tablet / reduced-motion full-width edge-to-edge stats bar */}
+          <div ref={tabletStatsBarRef} className="w-full">
             <FinalStatsBar reducedMotion={reducedMotion} />
           </div>
-        </div>
 
-        {/* TABLET (768px–1023px) & REDUCED MOTION FALLBACK (unchanged) */}
-        <div className="hidden md:block w-full">
-          <div className="mx-auto max-w-7xl pt-16 sm:pt-24 pb-12 sm:pb-16 px-6 sm:px-10">
+          <div className="mx-auto max-w-7xl pt-14 sm:pt-16 pb-12 sm:pb-16 px-6 sm:px-10">
           <div className="max-w-3xl mb-14 sm:mb-16 space-y-4">
             <p className="mobile-journey-intro text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-blue)]">
               {siteContent.journey.eyebrow}
@@ -2666,87 +2496,6 @@ export function JourneyGallery() {
               );
             })}
           </div>
-
-          {/* Mobile Final Panel ("Four ventures, one shared standard") */}
-          <div
-            ref={mobileFinalRef}
-            className="mt-16 sm:mt-20 pt-8 border-t border-[var(--color-border)] space-y-6"
-          >
-            <div className="space-y-3">
-              <p className="text-xs font-bold uppercase tracking-[0.2em] text-[var(--color-orange)]">
-                {itemFinal.year}
-              </p>
-              <h3 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-[var(--color-navy)] leading-[1.04]">
-                {finalHeadlineWords.map((word, idx) => {
-                  const isAccent = idx === finalHeadlineWords.length - 1;
-                  return (
-                    <span
-                      key={`${word}-${idx}`}
-                      className="relative inline-block mr-[0.22em] overflow-hidden align-bottom"
-                    >
-                      <span
-                        className={
-                          isAccent
-                            ? "mobile-final-accent inline-block font-serif italic font-normal text-[var(--color-orange)]"
-                            : "mobile-final-word inline-block"
-                        }
-                      >
-                        {word}
-                      </span>
-                    </span>
-                  );
-                })}
-              </h3>
-            </div>
-
-            <div className="space-y-2 text-base sm:text-lg text-[var(--color-navy-muted)] leading-relaxed max-w-xl">
-              {finalDescLines.map((line, idx) => (
-                <div key={idx} className="relative overflow-hidden">
-                  <p className="mobile-final-desc-line">{line}</p>
-                </div>
-              ))}
-            </div>
-
-            <div>
-              <button
-                type="button"
-                onClick={() => scrollToSection("#companies")}
-                className="mobile-final-cta inline-flex items-center gap-2.5 rounded-full bg-[var(--color-navy)] px-6 py-3 text-sm font-semibold text-white transition-colors duration-200 hover:bg-[var(--color-orange)] cursor-pointer"
-              >
-                <span>{siteContent.nav.ctaLabel}</span>
-                <span aria-hidden="true">↓</span>
-              </button>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4 pt-2">
-              <div className="mobile-final-img relative aspect-[4/5] w-full overflow-hidden rounded-2xl border border-[var(--color-border)] bg-white">
-                <Image
-                  src={siteContent.journey.items[0].image}
-                  alt={siteContent.journey.items[0].alt}
-                  fill
-                  loading="lazy"
-                  sizes="45vw"
-                  className="object-cover"
-                />
-              </div>
-              <div className="mobile-final-img relative aspect-[4/5] w-full overflow-hidden rounded-2xl border border-[var(--color-border)] bg-white">
-                <Image
-                  src={item2024.image}
-                  alt={item2024.alt}
-                  fill
-                  loading="lazy"
-                  sizes="45vw"
-                  className="object-cover"
-                />
-              </div>
-            </div>
-
-            </div>
-          </div>
-
-          {/* Tablet / reduced-motion full-width edge-to-edge stats bar */}
-          <div ref={tabletStatsBarRef} className="w-full">
-            <FinalStatsBar reducedMotion={reducedMotion} />
           </div>
         </div>
       </div>
