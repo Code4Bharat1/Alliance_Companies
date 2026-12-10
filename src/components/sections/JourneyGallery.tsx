@@ -279,13 +279,54 @@ const JOURNEY_FINAL_STATS: readonly JourneyFinalStatSpec[] = [
     accent: "#BFF0C9",
   },
   {
-    value: 11,
+    value: 5,
     suffix: "",
     useCommas: false,
     label: "states",
     accent: "#FFC76A",
   },
+  {
+    value: 6,
+    suffix: "",
+    useCommas: false,
+    label: "countries",
+    accent: "#BFF0C9",
+  },
 ] as const;
+
+function LeadershipMembershipRow({
+  centered = false,
+  className = "",
+}: {
+  centered?: boolean;
+  className?: string;
+}) {
+  return (
+    <div
+      className={`flex flex-wrap items-center gap-3 sm:gap-3.5 ${
+        centered ? "justify-center" : "justify-start"
+      } ${className}`}
+    >
+      <span className="shrink-0">{leadershipData.membershipPrefix}</span>
+      <span className="inline-flex items-center gap-3 sm:gap-3.5">
+        {leadershipData.membershipLogos.map((logo) => (
+          <span
+            key={logo.alt}
+            className="inline-flex items-center justify-center rounded-[7px] bg-white px-2 py-1 border border-[var(--color-border)]/60 shadow-[0_1px_3px_rgba(11,31,58,0.06)]"
+          >
+            <Image
+              src={logo.src}
+              alt={logo.alt}
+              width={logo.width}
+              height={logo.height}
+              className="h-[clamp(26px,2.4vw,36px)] w-auto object-contain select-none"
+            />
+          </span>
+        ))}
+      </span>
+    </div>
+  );
+}
 
 function formatJourneyStat(
   val: number,
@@ -308,27 +349,38 @@ function FinalStatsBar({ reducedMotion }: { reducedMotion: boolean }) {
           "linear-gradient(90deg, var(--stats-blue-start) 0%, var(--stats-blue-end) 100%)",
       }}
     >
-      <div className="mx-auto w-full grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-0 md:grid-cols-5 md:divide-x md:divide-white/35">
+      <div className="mx-auto w-full grid grid-cols-2 min-[600px]:grid-cols-3 lg:grid-cols-6 gap-0 lg:divide-x lg:divide-white/35">
         {JOURNEY_FINAL_STATS.map((stat, idx) => {
-          const mobileCellClasses =
-            idx === 0
-              ? "border-r border-b border-white/20 py-3.5 px-2 md:border-r-0 md:border-b-0 md:py-0"
-              : idx === 1
-                ? "border-b border-white/20 py-3.5 px-2 md:border-b-0 md:py-0"
-                : idx === 2
-                  ? "border-r border-b border-white/20 py-3.5 px-2 md:border-r-0 md:border-b-0 md:py-0"
-                  : idx === 3
-                    ? "border-b border-white/20 py-3.5 px-2 md:border-b-0 md:py-0"
-                    : "col-span-2 pt-3.5 pb-1 px-2 md:col-span-1 md:py-0";
+          const isLeftColMobile = idx % 2 === 0;
+          const isLastRowMobile = idx >= 4;
+          const isLastColTablet = idx % 3 === 2;
+          const isLastRowTablet = idx >= 3;
+
+          const cellBorderClasses = [
+            "py-3.5 px-2 lg:py-0",
+            isLeftColMobile
+              ? "border-r border-white/20"
+              : "border-r-0",
+            isLastRowMobile
+              ? "border-b-0"
+              : "border-b border-white/20",
+            isLastColTablet
+              ? "min-[600px]:border-r-0"
+              : "min-[600px]:border-r min-[600px]:border-white/25",
+            isLastRowTablet
+              ? "min-[600px]:border-b-0"
+              : "min-[600px]:border-b min-[600px]:border-white/25",
+            "lg:border-r-0 lg:border-b-0",
+          ].join(" ");
 
           return (
             <div
               key={stat.label}
-              className={`min-w-0 flex flex-col items-center justify-center text-center ${mobileCellClasses}`}
+              className={`min-w-0 flex flex-col items-center justify-center text-center ${cellBorderClasses}`}
             >
               <p
                 data-journey-stat-idx={idx}
-                className="font-sans font-bold tracking-tight leading-[1.05] text-[clamp(26px,7.5vw,38px)] md:text-[clamp(32px,3.4vw,58px)]"
+                className="font-sans font-bold tracking-tight leading-[1.05] text-[clamp(26px,7.5vw,38px)] min-[600px]:text-[clamp(28px,4vw,42px)] lg:text-[clamp(28px,3.1vw,54px)]"
                 style={{ color: "#FFFFFF" }}
               >
                 {reducedMotion
@@ -1959,7 +2011,21 @@ export function JourneyGallery() {
                       className="space-y-3.5 text-[var(--color-navy)]/80 leading-[1.52]"
                       style={{ fontSize: "calc(1.45 * var(--u))" }}
                     >
-                      {leaderBioLines.map((line, idx) => (
+                      <div className="relative overflow-hidden">
+                        <p>{leaderBioLines[0]}</p>
+                        <span
+                          className="final-cover-mask pointer-events-none absolute inset-0 bg-[var(--color-navy)]"
+                          aria-hidden="true"
+                        />
+                      </div>
+                      <div className="relative overflow-hidden">
+                        <LeadershipMembershipRow />
+                        <span
+                          className="final-cover-mask pointer-events-none absolute inset-0 bg-[var(--color-navy)]"
+                          aria-hidden="true"
+                        />
+                      </div>
+                      {leaderBioLines.slice(1).map((line, idx) => (
                         <div key={idx} className="relative overflow-hidden">
                           <p>{line}</p>
                           <span
@@ -2238,8 +2304,10 @@ export function JourneyGallery() {
                   </h3>
 
                   {/* 3. Bio / Description below name */}
-                  <div className="flex flex-col gap-2 text-[15px] text-[var(--color-navy)]/80 leading-relaxed">
-                    {leaderBioLines.map((line, idx) => (
+                  <div className="flex flex-col items-center gap-3 text-[15px] text-[var(--color-navy)]/80 leading-relaxed">
+                    <p>{leaderBioLines[0]}</p>
+                    <LeadershipMembershipRow centered />
+                    {leaderBioLines.slice(1).map((line, idx) => (
                       <p key={idx}>{line}</p>
                     ))}
                   </div>
@@ -2413,7 +2481,13 @@ export function JourneyGallery() {
                 </div>
 
                 <div className="space-y-3 text-lg sm:text-xl text-[var(--color-navy)]/80 leading-relaxed">
-                  {leaderBioLines.map((line, idx) => (
+                  <div className="relative overflow-hidden">
+                    <p className="mobile-final-desc-line">{leaderBioLines[0]}</p>
+                  </div>
+                  <div className="relative overflow-hidden">
+                    <LeadershipMembershipRow className="mobile-final-desc-line" />
+                  </div>
+                  {leaderBioLines.slice(1).map((line, idx) => (
                     <div key={idx} className="relative overflow-hidden">
                       <p className="mobile-final-desc-line">{line}</p>
                     </div>

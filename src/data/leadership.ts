@@ -1,9 +1,18 @@
+export interface LeadershipLogo {
+  src: string;
+  alt: string;
+  width: number;
+  height: number;
+}
+
 export interface LeadershipData {
   eyebrow: string;
   name: string;
   designation: string;
   photo: string;
   bio: readonly string[];
+  membershipPrefix: string;
+  membershipLogos: readonly LeadershipLogo[];
 }
 
 export const leadershipData: LeadershipData = {
@@ -12,8 +21,13 @@ export const leadershipData: LeadershipData = {
   designation: "Chairman & Managing Director",
   photo: "/assets/director_photo.jpeg",
   bio: [
-    "Leading Alliance Group's vision across education, technology and institutional growth. Proud Member Of BNI & Rifah",
+    "Leading Alliance Group's vision across education, technology and institutional growth.",
     "From One Classroom to One Group",
+  ],
+  membershipPrefix: "Proud member of",
+  membershipLogos: [
+    { src: "/assets/BNI.jpg", alt: "BNI", width: 1920, height: 1080 },
+    { src: "/assets/Rifah.png", alt: "Rifah", width: 707, height: 282 },
   ],
 };
 
