@@ -13,7 +13,7 @@ export const leadershipData: LeadershipData = {
   photo: "/assets/director_photo.jpeg",
   bio: [
     "Leading Alliance Group's vision across education, technology and institutional growth.",
-    "[Placeholder bio. Final text coming.]",
+    "[.]",
   ],
 };
 
