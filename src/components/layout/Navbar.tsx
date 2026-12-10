@@ -101,11 +101,11 @@ export function Navbar() {
         aria-hidden="true"
       />
 
-      <div className="relative z-20 mx-auto flex h-full max-w-7xl items-center justify-between gap-2 px-4 sm:px-10 py-0">
+      <div className="relative z-20 mx-auto flex h-full max-w-7xl items-center justify-between gap-2 px-4 sm:px-10 py-0 min-[721px]:grid min-[721px]:grid-cols-[1fr_auto_1fr]">
         {/* Left: Dock target placeholder matching alliance_logo.png aspect ratio (485:125) */}
         <div
           id="logo-dock"
-          className="relative flex items-center shrink-0 pointer-events-auto"
+          className="relative flex items-center shrink-0 pointer-events-auto min-[721px]:justify-self-start"
           style={
             viewportMode !== "mobile"
               ? {
@@ -147,11 +147,22 @@ export function Navbar() {
           </a>
         </div>
 
+        {/* Centre: Plain-text heritage label matching footer copyright styling */}
+        <span
+          id="navbar-since"
+          aria-hidden="false"
+          className={`hidden min-[721px]:inline-block justify-self-center whitespace-nowrap text-xs sm:text-sm text-[var(--color-navy-subtle)] ${
+            isPinnedHeroMode ? "opacity-0 invisible" : "opacity-100"
+          }`}
+        >
+          {siteContent.brand.since}
+        </span>
+
         {/* Right: Our Companies CTA + icon-only WhatsApp CTA */}
         <nav
           id="navbar-cta"
           aria-label={siteContent.footer.navLabel}
-          className={`flex items-center gap-2 sm:gap-3 shrink-0 pointer-events-auto ${
+          className={`flex items-center gap-2 sm:gap-3 shrink-0 pointer-events-auto min-[721px]:justify-self-end ${
             isPinnedHeroMode ? "opacity-0 invisible" : "opacity-100"
           }`}
         >

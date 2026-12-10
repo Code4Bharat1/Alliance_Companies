@@ -29,6 +29,7 @@ export function Hero() {
     const brandLogo = document.getElementById("brand-logo");
     const logoDock = document.getElementById("logo-dock");
     const navbarBackdrop = document.getElementById("navbar-backdrop");
+    const navbarSince = document.getElementById("navbar-since");
     const navbarCta = document.getElementById("navbar-cta");
     const statementEl = document.getElementById("statement");
 
@@ -201,9 +202,12 @@ export function Hero() {
             );
           }
 
-          if (navbarCta) {
+          const navbarRevealTargets = [navbarSince, navbarCta].filter(
+            (el): el is HTMLElement => el !== null
+          );
+          if (navbarRevealTargets.length > 0) {
             tl.fromTo(
-              navbarCta,
+              navbarRevealTargets,
               { autoAlpha: 0 },
               {
                 autoAlpha: 1,
