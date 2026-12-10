@@ -12,8 +12,8 @@ export const leadershipData: LeadershipData = {
   designation: "Chairman & Managing Director",
   photo: "/assets/director_photo.jpeg",
   bio: [
-    "Leading Alliance Group's vision across education, technology and institutional growth.",
-    "[.]",
+    "Leading Alliance Group's vision across education, technology and institutional growth. Proud Member Of BNI & Rifah",
+    "From One Classroom to One Group",
   ],
 };
 

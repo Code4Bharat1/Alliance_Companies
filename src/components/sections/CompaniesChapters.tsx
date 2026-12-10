@@ -10,7 +10,7 @@ import {
 import {
   siteContent,
   type CompanyItem,
-  type EraChapterSpec,
+  type EraTheme,
   type EraThemeKey,
   type TimelineCompanyKey,
   type TimelineItem,
@@ -131,14 +131,16 @@ const CONFIG = {
 const EDITORIAL_DISPLAY_FONT =
   "var(--font-editorial-display), ui-sans-serif, sans-serif";
 
-const NO_HYPHEN_WRAP_STYLE: CSSProperties = {
-  hyphens: "none",
-  overflowWrap: "normal",
-  wordBreak: "normal",
-};
+// Exact cubic-bezier(0.22, 1, 0.36, 1) ease-out curve for GSAP without extra plugins
+function cubicBezier22_1_36_1(x: number): number {
+  const t = Math.min(1, Math.max(0, x));
+  const inv = 1 - t;
+  return 1 - inv * inv * inv * (1 - 0.12 * t);
+}
 
 interface ResolvedEraPalette {
   bg: string;
+  bgDeep: string;
   bgCss: string;
   text: string;
   textCss: string;
@@ -162,10 +164,11 @@ function getResolvedEraPalette(
   themeKey: EraThemeKey,
   mode: "deep" | "tint" = CONFIG.ERA_WASH_MODE
 ): ResolvedEraPalette {
-  const t = siteContent.eraThemes[themeKey];
+  const t: EraTheme = siteContent.eraThemes[themeKey];
   if (mode === "tint") {
     return {
       bg: t.tintBg,
+      bgDeep: t.tintBg,
       bgCss: t.tintBg,
       text: t.tintText,
       textCss: t.tintText,
@@ -189,6 +192,7 @@ function getResolvedEraPalette(
   const isDeepBg = bgRgb ? relativeLuminance(bgRgb) < 0.35 : themeKey !== "ecosystem";
   return {
     bg: t.bg,
+    bgDeep: t.bgDeep ?? t.bg,
     bgCss: t.bgCss,
     text: t.text,
     textCss: t.textCss,
@@ -212,6 +216,7 @@ function getResolvedEraPalette(
 function getEraCssVars(palette: ResolvedEraPalette): CSSProperties {
   return {
     "--era-bg": palette.bgCss,
+    "--era-bg-deep": palette.bgDeep,
     "--era-text": palette.textCss,
     "--era-accent": palette.accentCss,
     "--era-accent-text": palette.accentTextCss,
@@ -315,44 +320,93 @@ function resolveTimelineCompany(
   };
 }
 
+const FOOTER_COMPANY_ORDER: readonly TimelineCompanyKey[] = [
+  "student-alliance",
+  "edu-momentum",
+  "nexcore-alliance",
+  "nexcore-institute",
+  "group",
+  "alliance-group",
+];
+
 function resolveSlideLogos(
   item: TimelineItem,
   companiesMap: Map<string, CompanyItem>
 ): ResolvedTimelineCompany[] {
   const keys =
-    item.logos && item.logos.length > 0
+    item.logos !== undefined
       ? item.logos
       : item.companyKey
         ? [item.companyKey]
         : [];
-  return keys
+  if (!keys.length) return [];
+  const orderedKeys = [...keys].sort((a, b) => {
+    const idxA = FOOTER_COMPANY_ORDER.indexOf(a);
+    const idxB = FOOTER_COMPANY_ORDER.indexOf(b);
+    return (idxA === -1 ? 99 : idxA) - (idxB === -1 ? 99 : idxB);
+  });
+  return orderedKeys
     .map((k) => resolveTimelineCompany(k, companiesMap))
     .filter((c): c is ResolvedTimelineCompany => Boolean(c));
 }
 
-function getChapterYearSpanLabel(chapter: EraChapterSpec): string {
-  const first = chapter.years[0];
-  const last = chapter.years[chapter.years.length - 1];
-  return first === last ? `${first}` : `${first}–${last}`;
-}
-
 function getSlideElements(card: HTMLElement) {
-  const headerEls = gsap.utils.toArray<HTMLElement>(
-    ".eitem-eyebrow, .eitem-headline",
-    card
-  );
+  const headlineEl = card.querySelector<HTMLElement>(".eitem-headline");
   const taglineEl = card.querySelector<HTMLElement>(".eitem-tagline");
   const proofEl = card.querySelector<HTMLElement>(".eitem-proof");
   const pointEls = gsap.utils.toArray<HTMLElement>(".eitem-point", card);
   const footerEl = card.querySelector<HTMLElement>(".eitem-footer");
+  const footerCols = gsap.utils.toArray<HTMLElement>(".eitem-footer-col", card);
   const allTargets = [
-    ...headerEls,
+    ...(headlineEl ? [headlineEl] : []),
     ...(taglineEl ? [taglineEl] : []),
     ...(proofEl ? [proofEl] : []),
     ...pointEls,
     ...(footerEl ? [footerEl] : []),
+    ...footerCols,
   ];
-  return { headerEls, taglineEl, proofEl, pointEls, footerEl, allTargets };
+  return {
+    headerEls: headlineEl ? [headlineEl] : [],
+    taglineEl,
+    proofEl,
+    pointEls,
+    footerEl,
+    footerCols,
+    allTargets,
+  };
+}
+
+function SlideTextBlock({
+  item,
+  className = "",
+}: {
+  item: TimelineItem;
+  className?: string;
+}) {
+  return (
+    <div className={`journey-text-block ${className}`.trim()}>
+      <h4 className="journey-headline eitem-headline era-color-fade">
+        {item.headline}
+      </h4>
+      <p className="journey-tagline eitem-tagline era-color-fade">
+        {item.tagline}
+      </p>
+      <div className="journey-proof-wrap eitem-proof">
+        <span className="journey-proof era-color-fade">{item.proof}</span>
+      </div>
+      <ul className="journey-points era-color-fade">
+        {item.points.slice(0, 4).map((pt, pIdx) => (
+          <li key={pIdx} className="journey-point eitem-point">
+            <span
+              aria-hidden="true"
+              className="journey-point-bullet era-color-fade"
+            />
+            <span className="journey-point-text">{pt}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 interface YearSegmentSpec {
@@ -392,19 +446,6 @@ function buildEraTimelinePlan() {
     item?.eraTheme ??
     chapters[getChapterForItem(item)]?.theme ??
     "student-alliance";
-
-  // Milestone numbering (1..14) excludes intro slides
-  const milestoneNumberByItem: (number | null)[] = [];
-  let milestoneCounter = 0;
-  items.forEach((item, idx) => {
-    if (item.type === "intro") {
-      milestoneNumberByItem[idx] = null;
-    } else {
-      milestoneCounter += 1;
-      milestoneNumberByItem[idx] = milestoneCounter;
-    }
-  });
-  const milestoneTotal = milestoneCounter;
 
   // One canonical segment per slide (intros + 14 year milestones)
   let cursorVh = CONFIG.timing.introHoldVh + CONFIG.timing.moveLeftScrollVh;
@@ -458,19 +499,13 @@ function buildEraTimelinePlan() {
   });
 
   return {
-    chapters,
     items,
     companiesMap,
     firstYearNum,
     firstYearStr: String(firstYearNum),
-    openingLabel: siteContent.timeline.openingLabel,
-    milestoneNumberByItem,
-    milestoneTotal,
     segments,
     railTicks,
     itemToRailTickIdx,
-    getChapterForYear,
-    getChapterForItem,
     getThemeForItem,
     totalVh,
   };
@@ -491,14 +526,15 @@ export function CompaniesChapters() {
   const yearDigitsRef = useRef<HTMLDivElement | null>(null);
   const leftSlotRef = useRef<HTMLDivElement | null>(null);
   const rightSlotRef = useRef<HTMLDivElement | null>(null);
-  const rightHeadersRef = useRef<HTMLDivElement | null>(null);
   const rightItemsRef = useRef<HTMLDivElement | null>(null);
   const railFillRef = useRef<HTMLDivElement | null>(null);
+  const railDotRef = useRef<HTMLSpanElement | null>(null);
   const mobileYearReserveRef = useRef<HTMLDivElement | null>(null);
   const mobileFooterFadeRef = useRef<HTMLDivElement | null>(null);
 
   const pinStRef = useRef<ScrollTrigger | null>(null);
   const labelProgressMapRef = useRef<Map<number, number>>(new Map());
+  const goToSlideRef = useRef<((targetIdx: number) => void) | null>(null);
   const hasOpeningPulsedRef = useRef(false);
 
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -506,25 +542,24 @@ export function CompaniesChapters() {
   const [activeSlideIdx, setActiveSlideIdx] = useState<number>(0);
 
   const {
-    chapters,
     items,
     companiesMap,
     firstYearNum,
     firstYearStr,
-    openingLabel,
-    milestoneNumberByItem,
-    milestoneTotal,
     segments,
     railTicks,
     itemToRailTickIdx,
-    getChapterForItem,
     getThemeForItem,
     totalVh,
   } = PLAN;
 
-  const activeSlide = items[activeSlideIdx] ?? items[0];
+  const activeSlide: TimelineItem | undefined = items[activeSlideIdx] ?? items[0];
   const announcedYear =
     activeSlide?.year ?? firstYearStr;
+  const leftIntroCaption =
+    activeSlide?.type === "intro"
+      ? activeSlide.eraLabel || activeSlide.headline
+      : "";
 
   useEffect(() => {
     const motionMq = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -560,6 +595,7 @@ export function CompaniesChapters() {
       const checks: [string, string, string, number][] = [
         [`era "${key}" body text on bg`, p.text, p.bg, 4.5],
         [`era "${key}" accentText on bg`, p.accentText, p.bg, 4.5],
+        [`era "${key}" proof dark text on accent`, "#0B1D3A", p.accent, 4.5],
       ];
       checks.forEach(([lbl, fg, bg, min]) => {
         const r = contrastRatio(fg, bg);
@@ -593,9 +629,9 @@ export function CompaniesChapters() {
     });
   }, [companiesMap, items]);
 
-  // Unified Pinned Era Scene Stage (Desktop >=1024px & Mobile <1024px)
+  // Unified Pinned Era Scene Stage (Desktop >=1024px & Mobile <1024px; respects reduced-motion with fades-only + 1-slide/scroll)
   useEffect(() => {
-    if (reducedMotion || !fontsLoaded) return;
+    if (!fontsLoaded) return;
     const sheet = sheetRef.current;
     const stage = stageRef.current;
     const innerStage = innerStageRef.current;
@@ -604,7 +640,6 @@ export function CompaniesChapters() {
     const yearDigits = yearDigitsRef.current;
     const leftSlot = leftSlotRef.current;
     const rightSlot = rightSlotRef.current;
-    const rightHeaders = rightHeadersRef.current;
     const rightItems = rightItemsRef.current;
 
     if (
@@ -616,7 +651,6 @@ export function CompaniesChapters() {
       !yearDigits ||
       !leftSlot ||
       !rightSlot ||
-      !rightHeaders ||
       !rightItems
     ) {
       return;
@@ -665,7 +699,6 @@ export function CompaniesChapters() {
         const topoLayer =
           innerStage.querySelector<HTMLElement>(".era-topo-layer");
 
-        const mobileHeaderTops = new Map<number, number>();
         const mobileItemTops = new Map<number, number>();
         let currentYearStr = firstYearStr;
         let activeMilestoneTl: gsap.core.Timeline | null = null;
@@ -825,59 +858,23 @@ export function CompaniesChapters() {
               ? `${Math.round(dockedBottomY + 8)}px`
               : "";
           }
-          rightHeaders.style.marginTop = "";
 
-          // 2. FitText on Chapter Titles + Item Headlines + Word-level line splits
-          const titleEls = gsap.utils.toArray<HTMLElement>(
-            ".era-chapter-title",
-            rightHeaders
-          );
-          titleEls.forEach((tEl) => {
-            tEl.style.fontSize = isMobileLayout
-              ? "clamp(1.2rem, 2.8svh, 2rem)"
-              : CONFIG.chapterHeader.titleClamp;
-            const maxW = rightHeaders.clientWidth - (isMobileLayout ? 0 : 8);
-            const maxTitleH = stageHeight * (isMobileLayout ? 0.14 : 0.24);
-            const minTitlePx = isMobileLayout
-              ? 17
-              : CONFIG.chapterHeader.titleMinPx;
-            let fs = Number.parseFloat(getComputedStyle(tEl).fontSize);
-            while (
-              (tEl.scrollWidth > maxW || tEl.clientHeight > maxTitleH) &&
-              fs > minTitlePx
-            ) {
-              fs -= 2;
-              tEl.style.fontSize = `${fs}px`;
-            }
-          });
-
-          // 3. Position items below chapter header (desktop) or vertically balanced & fit-to-screen (mobile)
-          const chHeadersList = Array.from(
-            rightHeaders.querySelectorAll<HTMLElement>("[data-era-ch-header]")
-          );
-          const maxHeaderH = chHeadersList.reduce(
-            (mx, el) => Math.max(mx, el.offsetHeight),
-            isMobileLayout ? 48 : 88
-          );
-          rightItems.style.top = isMobileLayout ? "" : `${maxHeaderH + 12}px`;
+          // 2. Fit items cleanly to full rightSlot height (vertically centred, zero top gap)
+          rightItems.style.top = "";
 
           const itemCards = gsap.utils.toArray<HTMLElement>(
             "[data-era-year-item]",
             rightItems
           );
           const availSlotH = Math.max(
-            isMobileLayout ? 180 : 200,
+            isMobileLayout ? 200 : 220,
             isMobileLayout ? rightSlot.clientHeight - 4 : rightItems.clientHeight
           );
 
           itemCards.forEach((card) => {
             const itemIdx = Number(card.dataset.eraYearItem ?? "-1");
-            const chIdx = Number(card.dataset.eraChIdx ?? "0");
-            const contentEl = card.querySelector<HTMLElement>(".eitem-content");
-            const headEl = card.querySelector<HTMLElement>(".eitem-headline");
-            const taglineEl = card.querySelector<HTMLElement>(".eitem-tagline");
-            const pointsListEl = card.querySelector<HTMLElement>(
-              ".eitem-points-list"
+            const contentEl = card.querySelector<HTMLElement>(
+              ".journey-text-block"
             );
             const footerEl = card.querySelector<HTMLElement>(".eitem-footer");
 
@@ -885,67 +882,19 @@ export function CompaniesChapters() {
             card.style.transformOrigin = "";
             card.style.top = "";
             card.style.bottom = "";
-            if (contentEl) contentEl.style.gap = "";
-            if (headEl) headEl.style.fontSize = "";
-            if (taglineEl) taglineEl.style.fontSize = "";
-            if (pointsListEl) pointsListEl.style.fontSize = "";
-
-            const chHeadEl = chHeadersList[chIdx];
-            const chH = chHeadEl ? chHeadEl.offsetHeight : 52;
-            const headerGap = isMobileLayout
-              ? stageHeight < 660
-                ? 6
-                : 10
-              : 0;
-            const topPad = isMobileLayout ? (stageHeight < 660 ? 2 : 8) : 0;
 
             if (isMobileLayout) {
-              mobileHeaderTops.set(itemIdx, topPad);
-              mobileItemTops.set(itemIdx, topPad + chH + headerGap);
-              card.style.top = `${topPad + chH + headerGap}px`;
+              mobileItemTops.set(itemIdx, 0);
+              card.style.top = "0px";
               card.style.bottom = "4px";
             }
 
-            const cardMaxH = isMobileLayout
-              ? Math.max(150, availSlotH - (topPad + chH + headerGap) - 4)
-              : Math.max(200, availSlotH);
+            const cardMaxH = Math.max(isMobileLayout ? 180 : 220, availSlotH);
 
-            const getNeededH = () =>
+            const effectiveCardH =
               (contentEl ? contentEl.scrollHeight : card.scrollHeight) +
               (footerEl ? footerEl.offsetHeight : 0);
 
-            if (getNeededH() > cardMaxH && contentEl) {
-              contentEl.style.gap = isMobileLayout ? "6px" : "10px";
-            }
-
-            if (getNeededH() > cardMaxH && headEl) {
-              let hFs = Number.parseFloat(getComputedStyle(headEl).fontSize);
-              const minHFs = isMobileLayout ? 17 : 20;
-              while (getNeededH() > cardMaxH && hFs > minHFs) {
-                hFs -= 1;
-                headEl.style.fontSize = `${hFs}px`;
-              }
-            }
-
-            if (getNeededH() > cardMaxH && taglineEl) {
-              let tFs = Number.parseFloat(getComputedStyle(taglineEl).fontSize);
-              const minTFs = 13;
-              while (getNeededH() > cardMaxH && tFs > minTFs) {
-                tFs -= 0.5;
-                taglineEl.style.fontSize = `${tFs}px`;
-              }
-            }
-
-            if (getNeededH() > cardMaxH && pointsListEl) {
-              let pFs = Number.parseFloat(getComputedStyle(pointsListEl).fontSize);
-              const minPFs = 12.5;
-              while (getNeededH() > cardMaxH && pFs > minPFs) {
-                pFs -= 0.5;
-                pointsListEl.style.fontSize = `${pFs}px`;
-              }
-            }
-
-            const effectiveCardH = getNeededH();
             if (
               runDevChecks &&
               process.env.NODE_ENV === "development" &&
@@ -1027,9 +976,20 @@ export function CompaniesChapters() {
           yearMove.querySelector<HTMLElement>(".open-year-label");
         const pulseEl = innerStage.querySelector<HTMLElement>(".open-ring-pulse");
 
-        gsap.set(headerLines, { yPercent: 110, force3D: true });
-        gsap.set(enterDigits, { yPercent: 110, scale: 0.96, force3D: true });
-        if (openLabelEl) gsap.set(openLabelEl, { opacity: 0, y: 12, force3D: true });
+        gsap.set(headerLines, { yPercent: reducedMotion ? 0 : 110, opacity: reducedMotion ? 0 : 1, force3D: true });
+        gsap.set(enterDigits, {
+          yPercent: reducedMotion ? 0 : 110,
+          scale: reducedMotion ? 1 : 0.96,
+          opacity: reducedMotion ? 0 : 1,
+          force3D: true,
+        });
+        if (openLabelEl) {
+          gsap.set(openLabelEl, {
+            opacity: 0,
+            y: reducedMotion ? 0 : 12,
+            force3D: true,
+          });
+        }
         if (pulseEl) {
           gsap.set(pulseEl, {
             xPercent: -50,
@@ -1048,8 +1008,9 @@ export function CompaniesChapters() {
             headerLines,
             {
               yPercent: 0,
-              duration: CONFIG.opening.entrance.headerDuration,
-              stagger: CONFIG.opening.entrance.headerStagger,
+              opacity: 1,
+              duration: reducedMotion ? 0.25 : CONFIG.opening.entrance.headerDuration,
+              stagger: reducedMotion ? 0 : CONFIG.opening.entrance.headerStagger,
               ease: CONFIG.opening.entrance.headerEase,
               force3D: true,
             },
@@ -1059,7 +1020,13 @@ export function CompaniesChapters() {
         if (openLabelEl) {
           entranceTl.to(
             openLabelEl,
-            { opacity: 1, y: 0, duration: 0.6, ease: "power3.out", force3D: true },
+            {
+              opacity: 1,
+              y: 0,
+              duration: reducedMotion ? 0.22 : 0.6,
+              ease: "power3.out",
+              force3D: true,
+            },
             0.08
           );
         }
@@ -1068,8 +1035,9 @@ export function CompaniesChapters() {
           {
             yPercent: 0,
             scale: 1,
-            duration: CONFIG.opening.entrance.digitDuration,
-            stagger: CONFIG.opening.entrance.digitStagger,
+            opacity: 1,
+            duration: reducedMotion ? 0.25 : CONFIG.opening.entrance.digitDuration,
+            stagger: reducedMotion ? 0 : CONFIG.opening.entrance.digitStagger,
             ease: CONFIG.opening.entrance.digitEase,
             force3D: true,
           },
@@ -1084,7 +1052,7 @@ export function CompaniesChapters() {
           start: CONFIG.opening.entrance.triggerStart,
           onEnter: () => {
             entranceTl.play();
-            if (pulseEl && !hasOpeningPulsedRef.current) {
+            if (!reducedMotion && pulseEl && !hasOpeningPulsedRef.current) {
               hasOpeningPulsedRef.current = true;
               gsap.fromTo(
                 pulseEl,
@@ -1108,43 +1076,11 @@ export function CompaniesChapters() {
           },
         });
 
-        // Initialize ALL chapter headers & item cards strictly hidden
-        const enforceExclusiveVisibility = (
-          activeItem: number,
-          activeChapter: number
-        ) => {
+        // Initialize ALL item cards strictly hidden
+        const enforceExclusiveVisibility = (activeItem: number) => {
           gsap.killTweensOf(yearMove, "autoAlpha,opacity");
           gsap.set(yearMove, { autoAlpha: 1 });
-
-          chapters.forEach((_, cIdx) => {
-            const chHead = rightHeaders.querySelector<HTMLElement>(
-              `[data-era-ch-header="${cIdx}"]`
-            );
-            if (!chHead) return;
-            gsap.killTweensOf(chHead);
-            if (cIdx === activeChapter) {
-              if (isMobileLayout && activeItem >= 0) {
-                chHead.style.top = `${mobileHeaderTops.get(activeItem) ?? 0}px`;
-              }
-              gsap.set(chHead, {
-                autoAlpha: 1,
-                opacity: 1,
-                visibility: "visible",
-                pointerEvents: "auto",
-                y: 0,
-                force3D: true,
-              });
-            } else {
-              gsap.set(chHead, {
-                autoAlpha: 0,
-                opacity: 0,
-                visibility: "hidden",
-                pointerEvents: "none",
-                y: 18,
-                force3D: true,
-              });
-            }
-          });
+          gsap.set(yearDigits, { scale: 1, opacity: 1 });
 
           items.forEach((_, idx) => {
             const card = rightItems.querySelector<HTMLElement>(
@@ -1166,7 +1102,13 @@ export function CompaniesChapters() {
                 pointerEvents: "auto",
               });
               if (allTargets.length) {
-                gsap.set(allTargets, { y: 0, opacity: 1 });
+                gsap.set(allTargets, {
+                  x: 0,
+                  y: 0,
+                  scale: 1,
+                  opacity: 1,
+                  clearProps: "willChange",
+                });
               }
             } else {
               gsap.set(card, {
@@ -1176,14 +1118,21 @@ export function CompaniesChapters() {
                 pointerEvents: "none",
               });
               if (allTargets.length) {
-                gsap.set(allTargets, { y: 14, opacity: 0 });
+                gsap.set(allTargets, {
+                  x: 0,
+                  y: 0,
+                  scale: 1,
+                  opacity: 0,
+                  clearProps: "willChange",
+                });
               }
             }
           });
         };
 
-        enforceExclusiveVisibility(-1, -1);
+        enforceExclusiveVisibility(-1);
 
+        const maxRailTicksCount = Math.max(1, railTicks.length - 1);
         if (CONFIG.ENABLE_RAIL && railFillRef.current) {
           gsap.set(railFillRef.current, {
             scaleX: 0,
@@ -1191,14 +1140,16 @@ export function CompaniesChapters() {
             force3D: true,
           });
         }
+        if (CONFIG.ENABLE_RAIL && railDotRef.current) {
+          railDotRef.current.style.left = "0%";
+        }
 
         // Track current active states for time-based transitions (reverse-safe)
-        let currChapterIdx = -1;
         let currEraThemeKey: EraThemeKey = getThemeForItem(items[0]);
         let currItemIdx = -1;
         let introSettled = false;
 
-        // Unified single-source-of-truth milestone switcher (drives year digits + header + content + era wash + rail in ONE shared timeline)
+        // Unified slide switcher: year zoom + falling digits + era colour cross-fade + ring pulse + Step 2 staggered content sequence + progress rail
         const activateMilestone = (targetIdx: number, reverse = false) => {
           if (targetIdx === currItemIdx) return;
 
@@ -1218,12 +1169,26 @@ export function CompaniesChapters() {
           const prevStr = currentYearStr;
           currentYearStr = nextStr;
 
-          const targetEra = activeItem ? getChapterForItem(activeItem) : 0;
-          const oldChIdx = currChapterIdx;
-          const newChIdx = targetIdx >= 0 ? targetEra : -1;
-          currChapterIdx = newChIdx;
-
           setActiveSlideIdx(Math.max(0, targetIdx));
+
+          // Update progress fill & gliding dot smoothly (300-500ms ease)
+          if (CONFIG.ENABLE_RAIL) {
+            const activeTick =
+              targetIdx >= 0 ? (itemToRailTickIdx[targetIdx] ?? 0) : 0;
+            const frac = activeTick / maxRailTicksCount;
+            if (railFillRef.current) {
+              gsap.to(railFillRef.current, {
+                scaleX: frac,
+                duration: reducedMotion ? 0.18 : 0.42,
+                ease: "power2.out",
+                overwrite: "auto",
+                force3D: true,
+              });
+            }
+            if (railDotRef.current) {
+              railDotRef.current.style.left = `${(frac * 100).toFixed(4)}%`;
+            }
+          }
 
           // Clean up ALL running digit tweens first so old & new digits never overlap
           const changedCols: number[] = [];
@@ -1249,24 +1214,6 @@ export function CompaniesChapters() {
             }
           }
 
-          // Force-hide ALL non-active chapter headers and non-active milestone cards first (zero overlap)
-          chapters.forEach((_, cIdx) => {
-            const chEl = rightHeaders.querySelector<HTMLElement>(
-              `[data-era-ch-header="${cIdx}"]`
-            );
-            if (!chEl) return;
-            gsap.killTweensOf(chEl);
-            if (cIdx !== oldChIdx && cIdx !== newChIdx) {
-              gsap.set(chEl, {
-                autoAlpha: 0,
-                opacity: 0,
-                visibility: "hidden",
-                pointerEvents: "none",
-                y: 0,
-              });
-            }
-          });
-
           items.forEach((_, idx) => {
             if (idx !== oldIdx && idx !== targetIdx) {
               const strayCard = rightItems.querySelector<HTMLElement>(
@@ -1281,17 +1228,65 @@ export function CompaniesChapters() {
                   visibility: "hidden",
                   pointerEvents: "none",
                 });
+                if (allTargets.length) {
+                  gsap.set(allTargets, {
+                    x: 0,
+                    y: 0,
+                    scale: 1,
+                    opacity: 0,
+                    clearProps: "willChange",
+                  });
+                }
               }
             }
           });
 
           const targetThemeKey = getThemeForItem(activeItem);
+          const eraChanged = targetThemeKey !== currEraThemeKey;
 
-          // Cross-fade background & text/accent CSS variables only when era changes
+          // Cross-fade background & text/accent CSS variables only when era changes (800ms ease-in-out)
           transitionEraWash(targetThemeKey);
+
+          const reduceMotionNow =
+            reducedMotion ||
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+          // Restored background shapes / ring pulse & contour shift on slide / era transitions
+          if (!reduceMotionNow) {
+            if (eraChanged && pulseEl && targetIdx >= 0) {
+              gsap.fromTo(
+                pulseEl,
+                {
+                  x: isMobileLayout ? 0 : -window.innerWidth * 0.24,
+                  y: isMobileLayout ? leftCenterY : startCenterY,
+                  scale: 0.72,
+                  opacity: 0.34,
+                },
+                {
+                  scale: 1.38,
+                  opacity: 0,
+                  duration: 0.85,
+                  ease: "power2.out",
+                  overwrite: "auto",
+                  force3D: true,
+                }
+              );
+            }
+            if (topoLayer && targetIdx >= 0) {
+              const fracPos = targetIdx / Math.max(1, items.length - 1);
+              gsap.to(topoLayer, {
+                xPercent: -fracPos * 3.5,
+                scale: 1 + fracPos * 0.04,
+                duration: 0.85,
+                ease: "sine.out",
+                overwrite: "auto",
+                force3D: true,
+              });
+            }
+          }
+
           if (mobileFooterFadeRef.current && isMobileLayout) {
-            const showFooterFade =
-              targetIdx >= 0 && newChIdx === chapters.length - 1;
+            const showFooterFade = targetIdx === items.length - 1;
             gsap.to(mobileFooterFadeRef.current, {
               autoAlpha: showFooterFade ? 1 : 0,
               duration: 0.35,
@@ -1302,115 +1297,20 @@ export function CompaniesChapters() {
 
           const sharedTl = gsap.timeline();
           activeMilestoneTl = sharedTl;
-          const reduceMotionNow = window.matchMedia(
-            "(prefers-reduced-motion: reduce)"
-          ).matches;
 
           gsap.killTweensOf(yearMove, "autoAlpha,opacity");
+          gsap.killTweensOf(yearDigits);
           if (reduceMotionNow) {
             gsap.set(yearMove, { autoAlpha: 1 });
           } else {
             sharedTl.to(
               yearMove,
               { autoAlpha: 1, duration: 0.24, ease: "power2.out" },
-              0.04
+              0.02
             );
           }
 
-          // 0. Chapter Header transition INSIDE the same shared timeline
-          if (oldChIdx >= 0 && oldChIdx !== newChIdx) {
-            const oldChEl = rightHeaders.querySelector<HTMLElement>(
-              `[data-era-ch-header="${oldChIdx}"]`
-            );
-            if (oldChEl) {
-              if (reduceMotionNow) {
-                sharedTl.set(
-                  oldChEl,
-                  {
-                    autoAlpha: 0,
-                    opacity: 0,
-                    visibility: "hidden",
-                    pointerEvents: "none",
-                  },
-                  0
-                );
-              } else {
-                sharedTl
-                  .to(
-                    oldChEl,
-                    {
-                      autoAlpha: 0,
-                      y: reverse ? 16 : -16,
-                      duration: 0.18,
-                      ease: "power2.in",
-                    },
-                    0
-                  )
-                  .set(
-                    oldChEl,
-                    {
-                      visibility: "hidden",
-                      pointerEvents: "none",
-                    },
-                    0.18
-                  );
-              }
-            }
-          }
-          if (newChIdx >= 0) {
-            const newChEl = rightHeaders.querySelector<HTMLElement>(
-              `[data-era-ch-header="${newChIdx}"]`
-            );
-            if (newChEl) {
-              if (isMobileLayout && targetIdx >= 0) {
-                newChEl.style.top = `${mobileHeaderTops.get(targetIdx) ?? 0}px`;
-              }
-              if (reduceMotionNow) {
-                sharedTl.set(
-                  newChEl,
-                  {
-                    autoAlpha: 1,
-                    opacity: 1,
-                    visibility: "visible",
-                    pointerEvents: "auto",
-                    y: 0,
-                  },
-                  0
-                );
-              } else if (newChIdx === oldChIdx) {
-                sharedTl.to(
-                  newChEl,
-                  {
-                    autoAlpha: 1,
-                    y: 0,
-                    duration: 0.22,
-                    ease: "power2.out",
-                    pointerEvents: "auto",
-                  },
-                  0
-                );
-              } else {
-                sharedTl.fromTo(
-                  newChEl,
-                  {
-                    autoAlpha: 0,
-                    y: reverse ? -16 : 16,
-                    visibility: "visible",
-                    pointerEvents: "auto",
-                  },
-                  {
-                    autoAlpha: 1,
-                    y: 0,
-                    duration: 0.34,
-                    ease: "power3.out",
-                  },
-                  0.06
-                );
-              }
-            }
-          }
-
-          // 1. Falling digits animation (part of the same shared timeline as content)
+          // 1. Falling digits animation + Year Digits zoom in (scale 0.88 -> 1, 780ms ease-out)
           if (changedCols.length) {
             if (reduceMotionNow) {
               changedCols.forEach((c) => {
@@ -1481,7 +1381,34 @@ export function CompaniesChapters() {
             }
           }
 
-          // 2. Outgoing card exit in the SAME shared timeline
+          if (targetIdx >= 0) {
+            if (reduceMotionNow) {
+              sharedTl.fromTo(
+                yearDigits,
+                { opacity: 0.4, scale: 1 },
+                { opacity: 1, scale: 1, duration: 0.24, ease: "power1.out" },
+                0
+              );
+            } else {
+              sharedTl.fromTo(
+                yearDigits,
+                { scale: 0.88, opacity: 0.25, willChange: "transform, opacity" },
+                {
+                  scale: 1,
+                  opacity: 1,
+                  duration: 0.78,
+                  ease: cubicBezier22_1_36_1,
+                  force3D: true,
+                  onComplete: () => {
+                    gsap.set(yearDigits, { clearProps: "willChange" });
+                  },
+                },
+                0.04
+              );
+            }
+          }
+
+          // 2. Outgoing card exit FIRST (320ms, fades out + moves slightly left 24px before incoming starts)
           if (oldIdx >= 0) {
             const oldCard = rightItems.querySelector<HTMLElement>(
               `[data-era-year-item="${oldIdx}"]`
@@ -1500,29 +1427,39 @@ export function CompaniesChapters() {
                   );
               } else {
                 if (oldTargets.length) {
+                  gsap.set(oldTargets, { willChange: "transform, opacity" });
                   sharedTl.to(
                     oldTargets,
                     {
-                      y: reverse ? 10 : -10,
+                      x: reverse ? 24 : -24,
                       opacity: 0,
-                      duration: 0.18,
+                      duration: 0.32,
                       ease: "power2.in",
+                      force3D: true,
+                      onComplete: () => {
+                        gsap.set(oldTargets, {
+                          x: 0,
+                          y: 0,
+                          scale: 1,
+                          clearProps: "willChange",
+                        });
+                      },
                     },
                     0
                   );
                 }
                 sharedTl
-                  .to(oldCard, { autoAlpha: 0, duration: 0.18 }, 0)
+                  .to(oldCard, { autoAlpha: 0, duration: 0.32 }, 0)
                   .set(
                     oldCard,
                     { visibility: "hidden", pointerEvents: "none" },
-                    0.18
+                    0.32
                   );
               }
             }
           }
 
-          // 3. Incoming card enter: headline -> tagline -> proof -> points (95ms stagger) -> footer last
+          // 3. Incoming card enter AFTER outgoing exit (so two slides never show text at the same time)
           if (targetIdx >= 0) {
             const newCard = rightItems.querySelector<HTMLElement>(
               `[data-era-year-item="${targetIdx}"]`
@@ -1538,10 +1475,24 @@ export function CompaniesChapters() {
                 proofEl,
                 pointEls,
                 footerEl,
+                footerCols,
                 allTargets,
               } = getSlideElements(newCard);
               gsap.killTweensOf([newCard, ...allTargets]);
 
+              const enterBase = oldIdx >= 0 ? (reduceMotionNow ? 0.2 : 0.33) : 0.04;
+
+              sharedTl.set(
+                allTargets,
+                {
+                  opacity: 0,
+                  x: 0,
+                  y: 0,
+                  scale: 1,
+                  willChange: "transform, opacity",
+                },
+                0
+              );
               sharedTl.set(
                 newCard,
                 {
@@ -1550,86 +1501,139 @@ export function CompaniesChapters() {
                   visibility: "visible",
                   pointerEvents: "auto",
                 },
-                0
+                enterBase
               );
 
-              const dur = CONFIG.timing.itemSwapSec;
-              const startOffset = 0.04;
-              const enterY = reduceMotionNow ? 0 : reverse ? -14 : 14;
-              const step = 0.095;
-
-              if (headerEls.length) {
-                sharedTl.fromTo(
-                  headerEls,
-                  { y: enterY, opacity: 0 },
-                  {
-                    y: 0,
-                    opacity: 1,
-                    duration: dur,
-                    ease: "power2.out",
-                    force3D: !reduceMotionNow,
-                  },
-                  startOffset
-                );
-              }
-              if (taglineEl) {
-                sharedTl.fromTo(
-                  taglineEl,
-                  { y: enterY, opacity: 0 },
-                  {
-                    y: 0,
-                    opacity: 1,
-                    duration: dur,
-                    ease: "power2.out",
-                    force3D: !reduceMotionNow,
-                  },
-                  startOffset + step
-                );
-              }
-              if (proofEl) {
-                sharedTl.fromTo(
-                  proofEl,
-                  { y: enterY, opacity: 0 },
-                  {
-                    y: 0,
-                    opacity: 1,
-                    duration: dur,
-                    ease: "power2.out",
-                    force3D: !reduceMotionNow,
-                  },
-                  startOffset + step * 2
-                );
-              }
-              if (pointEls.length) {
-                sharedTl.fromTo(
-                  pointEls,
-                  { y: enterY, opacity: 0 },
-                  {
-                    y: 0,
-                    opacity: 1,
-                    duration: dur,
-                    stagger: step,
-                    ease: "power2.out",
-                    force3D: !reduceMotionNow,
-                  },
-                  startOffset + step * 3
-                );
-              }
-              if (footerEl) {
-                const footerAt =
-                  startOffset + step * (3 + Math.max(1, pointEls.length));
-                sharedTl.fromTo(
-                  footerEl,
-                  { y: enterY, opacity: 0 },
-                  {
-                    y: 0,
-                    opacity: 1,
-                    duration: dur,
-                    ease: "power2.out",
-                    force3D: !reduceMotionNow,
-                  },
-                  footerAt
-                );
+              if (reduceMotionNow) {
+                if (allTargets.length) {
+                  sharedTl.fromTo(
+                    allTargets,
+                    { opacity: 0 },
+                    {
+                      opacity: 1,
+                      duration: 0.24,
+                      stagger: 0.04,
+                      ease: "power1.out",
+                      onComplete: () => {
+                        gsap.set(allTargets, { clearProps: "willChange" });
+                      },
+                    },
+                    enterBase
+                  );
+                }
+              } else {
+                const enterX = reverse ? -40 : 40;
+                // Step 2.2: Headline (slide from right 40px -> 0, 600ms)
+                if (headerEls.length) {
+                  sharedTl.fromTo(
+                    headerEls,
+                    { x: enterX, y: 0, opacity: 0 },
+                    {
+                      x: 0,
+                      opacity: 1,
+                      duration: 0.6,
+                      ease: cubicBezier22_1_36_1,
+                      force3D: true,
+                      onComplete: () => {
+                        gsap.set(headerEls, { clearProps: "willChange" });
+                      },
+                    },
+                    enterBase
+                  );
+                }
+                // Step 2.3: Tagline (slide from right, 120ms after headline)
+                if (taglineEl) {
+                  sharedTl.fromTo(
+                    taglineEl,
+                    { x: enterX, y: 0, opacity: 0 },
+                    {
+                      x: 0,
+                      opacity: 1,
+                      duration: 0.6,
+                      ease: cubicBezier22_1_36_1,
+                      force3D: true,
+                      onComplete: () => {
+                        gsap.set(taglineEl, { clearProps: "willChange" });
+                      },
+                    },
+                    enterBase + 0.12
+                  );
+                }
+                // Step 2.4: Proof pill (slide in with scale 0.95 -> 1, 120ms later)
+                if (proofEl) {
+                  sharedTl.fromTo(
+                    proofEl,
+                    { x: reverse ? -24 : 24, scale: 0.95, opacity: 0 },
+                    {
+                      x: 0,
+                      scale: 1,
+                      opacity: 1,
+                      duration: 0.55,
+                      ease: cubicBezier22_1_36_1,
+                      force3D: true,
+                      onComplete: () => {
+                        gsap.set(proofEl, { clearProps: "willChange" });
+                      },
+                    },
+                    enterBase + 0.24
+                  );
+                }
+                // Step 2.5: Points (y 16px -> 0, 100ms apart)
+                if (pointEls.length) {
+                  sharedTl.fromTo(
+                    pointEls,
+                    { x: 0, y: 16, opacity: 0 },
+                    {
+                      y: 0,
+                      opacity: 1,
+                      duration: 0.48,
+                      stagger: 0.1,
+                      ease: cubicBezier22_1_36_1,
+                      force3D: true,
+                      onComplete: () => {
+                        gsap.set(pointEls, { clearProps: "willChange" });
+                      },
+                    },
+                    enterBase + 0.34
+                  );
+                }
+                // Step 2.6: Footer logos & links last (fade & rise, left to right, stagger 95ms)
+                if (footerEl) {
+                  const footerAt =
+                    enterBase + 0.34 + Math.max(1, pointEls.length) * 0.1;
+                  sharedTl.fromTo(
+                    footerEl,
+                    { x: 0, y: 0, opacity: 0 },
+                    {
+                      y: 0,
+                      opacity: 1,
+                      duration: 0.32,
+                      ease: "power2.out",
+                      onComplete: () => {
+                        gsap.set(footerEl, { clearProps: "willChange" });
+                      },
+                    },
+                    footerAt
+                  );
+                  if (footerCols.length) {
+                    sharedTl.fromTo(
+                      footerCols,
+                      { x: 0, y: 14, opacity: 0 },
+                      {
+                        y: 0,
+                        opacity: 1,
+                        duration: 0.46,
+                        stagger: 0.095,
+                        ease: cubicBezier22_1_36_1,
+                        force3D: true,
+                        onComplete: () => {
+                          gsap.set(footerCols, { clearProps: "willChange" });
+                        },
+                      },
+                      footerAt + 0.02
+                    );
+                  }
+                }
               }
             }
           }
@@ -1690,7 +1694,7 @@ export function CompaniesChapters() {
         }
 
         // Subtle scrubbed contour parallax across the pinned sequence
-        if (topoLayer) {
+        if (topoLayer && !reducedMotion) {
           tl.fromTo(
             topoLayer,
             { yPercent: 0 },
@@ -1699,11 +1703,9 @@ export function CompaniesChapters() {
           );
         }
 
-        // Build per-milestone snap targets, rail progress & stamp drift on single scrubbed timeline
+        // Build per-milestone snap targets & label map on single pinned timeline
         const newLabelProgressMap = new Map<number, number>();
-        const snapPoints: number[] = [0];
-        const maxRailTicks = Math.max(1, railTicks.length - 1);
-        let prevScheduledTickIdx = 0;
+        const snapPoints: number[] = [];
 
         segments.forEach((seg) => {
           const startP = seg.startVh / totalVh;
@@ -1712,39 +1714,15 @@ export function CompaniesChapters() {
           const settleP = startP + durP * 0.45;
 
           if (seg.type === "year") {
-            const segTickIdx = itemToRailTickIdx[seg.itemIdx] ?? 0;
-            if (
-              segTickIdx > prevScheduledTickIdx &&
-              CONFIG.ENABLE_RAIL &&
-              railFillRef.current
-            ) {
-              prevScheduledTickIdx = segTickIdx;
-              tl.to(
-                railFillRef.current,
-                {
-                  scaleX: segTickIdx / maxRailTicks,
-                  duration: durP * 0.72,
-                  ease: "power2.out",
-                  immediateRender: false,
-                  force3D: true,
-                },
-                startP
-              );
-            }
-
             newLabelProgressMap.set(seg.itemIdx, settleP);
-            snapPoints.push(settleP);
-            tl.addLabel(seg.labelName, settleP);
-          } else {
             snapPoints.push(settleP);
             tl.addLabel(seg.labelName, settleP);
           }
         });
 
-        snapPoints.push(1.0);
         labelProgressMapRef.current = newLabelProgressMap;
 
-        // Final hold through 500vh
+        // Final hold
         tl.set({}, {}, 1.0);
         tl.addLabel("end", 1.0);
 
@@ -1762,45 +1740,101 @@ export function CompaniesChapters() {
         };
 
         let desiredMilestoneIdx = -1;
-        let stepTimer: number | null = null;
+        let lockUntil = 0;
+        let lastWheelTs = 0;
+        let wheelGestureActive = false;
+        let prevAbsDelta = 0;
+        let touchStartY = 0;
+        let touchStartX = 0;
+        let touchDeckActive = false;
+        let thumbSnapTimer: number | null = null;
 
-        const clearStepTimer = () => {
-          if (stepTimer !== null) {
-            window.clearTimeout(stepTimer);
-            stepTimer = null;
+        const clearThumbSnapTimer = () => {
+          if (thumbSnapTimer !== null) {
+            window.clearTimeout(thumbSnapTimer);
+            thumbSnapTimer = null;
           }
         };
 
-        const stepTowardDesired = () => {
-          clearStepTimer();
-          if (desiredMilestoneIdx === currItemIdx) return;
+        let st: ScrollTrigger | null = null;
 
-          if (desiredMilestoneIdx < 0) {
-            activateMilestone(-1, true);
-            return;
-          }
-
-          const gap = desiredMilestoneIdx - currItemIdx;
-          if (Math.abs(gap) <= 3 && Math.abs(gap) > 1 && currItemIdx >= 0) {
-            const nextIdx = currItemIdx + Math.sign(gap);
-            activateMilestone(nextIdx, nextIdx < currItemIdx);
-            stepTimer = window.setTimeout(stepTowardDesired, 120);
+        const scrollWindowTo = (targetY: number, durationSec: number) => {
+          const loco = getLocomotiveScroll();
+          if (loco) {
+            loco.scrollTo(targetY, {
+              duration: reducedMotion ? 0 : durationSec,
+              immediate: reducedMotion || durationSec === 0,
+              lock: true,
+            });
           } else {
-            activateMilestone(
-              desiredMilestoneIdx,
-              desiredMilestoneIdx < currItemIdx
-            );
+            window.scrollTo({
+              top: targetY,
+              behavior: reducedMotion || durationSec === 0 ? "auto" : "smooth",
+            });
           }
+        };
+
+        const getSlideScrollY = (idx: number): number => {
+          const p = labelProgressMapRef.current.get(idx) ?? introTotalEndP;
+          if (!st) return window.scrollY;
+          return st.start + (st.end - st.start) * p;
+        };
+
+        const isDeckPinned = (): boolean => {
+          if (!st) return false;
+          const y = window.scrollY;
+          return y >= st.start - 6 && y <= st.end + 6;
+        };
+
+        const navigateToSlide = (targetIdx: number, reverseHint?: boolean) => {
+          const clampedIdx = Math.max(0, Math.min(items.length - 1, targetIdx));
+          const now = performance.now();
+          lockUntil = now + (reducedMotion ? 320 : 980);
+          clearThumbSnapTimer();
+
+          if (entranceTl.progress() < 1) {
+            entranceTl.progress(1);
+          }
+          setColWrapsOverflow("visible");
+          introSettled = true;
+
+          const isRev =
+            reverseHint !== undefined ? reverseHint : clampedIdx < currItemIdx;
+          desiredMilestoneIdx = clampedIdx;
+          activateMilestone(clampedIdx, isRev);
+
+          scrollWindowTo(getSlideScrollY(clampedIdx), 0.72);
+        };
+
+        const exitDeck = (dir: -1 | 1) => {
+          clearThumbSnapTimer();
+          lockUntil = performance.now() + (reducedMotion ? 260 : 750);
+          if (!st) return;
+          if (dir < 0) {
+            desiredMilestoneIdx = -1;
+            introSettled = false;
+            activateMilestone(-1, true);
+            const targetY = Math.max(0, st.start - Math.round(window.innerHeight * 0.25));
+            scrollWindowTo(targetY, 0.65);
+          } else {
+            const targetY = st.end + Math.round(window.innerHeight * 0.2);
+            scrollWindowTo(targetY, 0.65);
+          }
+        };
+
+        goToSlideRef.current = (idx: number) => {
+          navigateToSlide(idx);
         };
 
         const syncAtProgress = (progress: number) => {
-          // 1. Before moveLeft finishes: stay clean on opening 2011
+          // Do not interrupt locked discrete transitions / rail jumps
+          if (performance.now() < lockUntil) return;
+
           const showStory = progress >= introTotalEndP - 0.015;
           if (showStory !== introSettled) {
             introSettled = showStory;
             if (!showStory) {
               desiredMilestoneIdx = -1;
-              clearStepTimer();
               activateMilestone(-1, true);
               return;
             }
@@ -1808,7 +1842,6 @@ export function CompaniesChapters() {
           }
           if (!showStory) return;
 
-          // 2. Compute active milestone from scroll position
           let activeSeg = segments[0];
           for (let i = segments.length - 1; i >= 0; i--) {
             const s = segments[i];
@@ -1820,11 +1853,32 @@ export function CompaniesChapters() {
 
           if (activeSeg.itemIdx !== desiredMilestoneIdx) {
             desiredMilestoneIdx = activeSeg.itemIdx;
-            stepTowardDesired();
+            activateMilestone(
+              desiredMilestoneIdx,
+              desiredMilestoneIdx < currItemIdx
+            );
           }
+
+          clearThumbSnapTimer();
+          thumbSnapTimer = window.setTimeout(() => {
+            if (!st || performance.now() < lockUntil || !isDeckPinned()) return;
+            const currentP = st.progress;
+            let nearestIdx = 0;
+            let minDist = Number.POSITIVE_INFINITY;
+            snapPoints.forEach((sp, i) => {
+              const d = Math.abs(sp - currentP);
+              if (d < minDist) {
+                minDist = d;
+                nearestIdx = i;
+              }
+            });
+            if (minDist > 0.008) {
+              navigateToSlide(nearestIdx);
+            }
+          }, 180);
         };
 
-        const st = ScrollTrigger.create({
+        st = ScrollTrigger.create({
           id: isMobileLayout
             ? "companies-chapters-pin-mobile"
             : "companies-chapters-pin",
@@ -1837,23 +1891,190 @@ export function CompaniesChapters() {
           anticipatePin: 1,
           invalidateOnRefresh: true,
           animation: tl,
-          snap: CONFIG.ENABLE_YEAR_SNAP
-            ? {
-              snapTo: snapPoints,
-              duration: CONFIG.snap.duration,
-              delay: CONFIG.snap.delay,
-              inertia: CONFIG.snap.inertia,
-            }
-            : undefined,
           onEnter: () => {
             if (entranceTl.progress() < 1) {
               entranceTl.progress(1);
             }
             setColWrapsOverflow("visible");
+            if (performance.now() >= lockUntil && currItemIdx !== 0) {
+              navigateToSlide(0, false);
+            }
+          },
+          onEnterBack: () => {
+            if (entranceTl.progress() < 1) {
+              entranceTl.progress(1);
+            }
+            setColWrapsOverflow("visible");
+            if (
+              performance.now() >= lockUntil &&
+              currItemIdx !== items.length - 1
+            ) {
+              navigateToSlide(items.length - 1, true);
+            }
           },
           onUpdate: (self) => syncAtProgress(self.progress),
         });
         pinStRef.current = st;
+
+        // One wheel notch / one trackpad swipe = one slide (capture before Lenis)
+        const onWheelCapture = (e: WheelEvent) => {
+          if (e.ctrlKey || !isDeckPinned()) return;
+          if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+
+          const now = performance.now();
+          const gap = now - lastWheelTs;
+          lastWheelTs = now;
+          const absDelta = Math.abs(e.deltaY);
+
+          if (gap >= 140) {
+            wheelGestureActive = false;
+          }
+
+          if (now < lockUntil) {
+            e.preventDefault();
+            e.stopPropagation();
+            wheelGestureActive = true;
+            prevAbsDelta = absDelta;
+            return;
+          }
+
+          if (absDelta < 20) {
+            e.preventDefault();
+            e.stopPropagation();
+            prevAbsDelta = absDelta;
+            return;
+          }
+
+          if (wheelGestureActive && absDelta <= prevAbsDelta * 1.45) {
+            e.preventDefault();
+            e.stopPropagation();
+            prevAbsDelta = absDelta;
+            return;
+          }
+
+          const dir: -1 | 1 = e.deltaY > 0 ? 1 : -1;
+          wheelGestureActive = true;
+          prevAbsDelta = absDelta;
+
+          if (currItemIdx <= 0 && dir === -1) {
+            e.preventDefault();
+            e.stopPropagation();
+            exitDeck(-1);
+            return;
+          }
+          if (currItemIdx >= items.length - 1 && dir === 1) {
+            e.preventDefault();
+            e.stopPropagation();
+            exitDeck(1);
+            return;
+          }
+
+          e.preventDefault();
+          e.stopPropagation();
+          const currentActive = currItemIdx < 0 ? 0 : currItemIdx;
+          navigateToSlide(currentActive + dir, dir === -1);
+        };
+
+        const onTouchStartCapture = (e: TouchEvent) => {
+          if (e.touches.length !== 1) return;
+          touchStartY = e.touches[0].clientY;
+          touchStartX = e.touches[0].clientX;
+          touchDeckActive = isDeckPinned();
+        };
+
+        const onTouchMoveCapture = (e: TouchEvent) => {
+          if (!touchDeckActive || e.touches.length !== 1) return;
+          const dy = touchStartY - e.touches[0].clientY;
+          const dx = touchStartX - e.touches[0].clientX;
+          if (Math.abs(dy) <= Math.abs(dx)) return;
+          if (Math.abs(dy) < 12) return;
+          e.preventDefault();
+          e.stopPropagation();
+        };
+
+        const onTouchEndCapture = (e: TouchEvent) => {
+          if (!touchDeckActive) return;
+          touchDeckActive = false;
+          if (!e.changedTouches.length) return;
+          const dy = touchStartY - e.changedTouches[0].clientY;
+          const dx = touchStartX - e.changedTouches[0].clientX;
+          if (Math.abs(dy) < 28 || Math.abs(dy) <= Math.abs(dx)) return;
+          if (performance.now() < lockUntil) return;
+
+          const dir: -1 | 1 = dy > 0 ? 1 : -1;
+          if (currItemIdx <= 0 && dir === -1) {
+            exitDeck(-1);
+            return;
+          }
+          if (currItemIdx >= items.length - 1 && dir === 1) {
+            exitDeck(1);
+            return;
+          }
+          const currentActive = currItemIdx < 0 ? 0 : currItemIdx;
+          navigateToSlide(currentActive + dir, dir === -1);
+        };
+
+        const onKeyDownCapture = (e: KeyboardEvent) => {
+          const tgt = e.target as HTMLElement | null;
+          if (
+            tgt &&
+            (tgt.tagName === "INPUT" ||
+              tgt.tagName === "TEXTAREA" ||
+              tgt.tagName === "SELECT" ||
+              tgt.isContentEditable)
+          ) {
+            return;
+          }
+          if (!isDeckPinned()) return;
+
+          let dir: -1 | 1 | 0 = 0;
+          if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === "ArrowRight") {
+            dir = 1;
+          } else if (e.key === "ArrowUp" || e.key === "PageUp" || e.key === "ArrowLeft") {
+            dir = -1;
+          }
+          if (!dir) return;
+
+          if (performance.now() < lockUntil) {
+            e.preventDefault();
+            return;
+          }
+
+          if (currItemIdx <= 0 && dir === -1) {
+            e.preventDefault();
+            exitDeck(-1);
+            return;
+          }
+          if (currItemIdx >= items.length - 1 && dir === 1) {
+            e.preventDefault();
+            exitDeck(1);
+            return;
+          }
+
+          e.preventDefault();
+          const currentActive = currItemIdx < 0 ? 0 : currItemIdx;
+          navigateToSlide(currentActive + dir, dir === -1);
+        };
+
+        window.addEventListener("wheel", onWheelCapture, {
+          passive: false,
+          capture: true,
+        });
+        window.addEventListener("touchstart", onTouchStartCapture, {
+          passive: true,
+          capture: true,
+        });
+        window.addEventListener("touchmove", onTouchMoveCapture, {
+          passive: false,
+          capture: true,
+        });
+        window.addEventListener("touchend", onTouchEndCapture, {
+          passive: true,
+          capture: true,
+        });
+        window.addEventListener("keydown", onKeyDownCapture, {
+          capture: true,
+        });
 
         const onRefreshInit = () => {
           if (activeMilestoneTl) {
@@ -1863,7 +2084,7 @@ export function CompaniesChapters() {
           measureAndFitLayout(false);
         };
         const onRefresh = () => {
-          enforceExclusiveVisibility(currItemIdx, currChapterIdx);
+          enforceExclusiveVisibility(currItemIdx);
         };
         ScrollTrigger.addEventListener("refreshInit", onRefreshInit);
         ScrollTrigger.addEventListener("refresh", onRefresh);
@@ -1882,7 +2103,13 @@ export function CompaniesChapters() {
 
         return () => {
           cancelled = true;
-          clearStepTimer();
+          clearThumbSnapTimer();
+          goToSlideRef.current = null;
+          window.removeEventListener("wheel", onWheelCapture, true);
+          window.removeEventListener("touchstart", onTouchStartCapture, true);
+          window.removeEventListener("touchmove", onTouchMoveCapture, true);
+          window.removeEventListener("touchend", onTouchEndCapture, true);
+          window.removeEventListener("keydown", onKeyDownCapture, true);
           if (activeMilestoneTl) {
             activeMilestoneTl.kill();
             activeMilestoneTl = null;
@@ -1900,13 +2127,7 @@ export function CompaniesChapters() {
           if (mobileFooterFadeRef.current) {
             gsap.set(mobileFooterFadeRef.current, { autoAlpha: 0 });
           }
-          rightHeaders.style.marginTop = "";
           rightItems.style.top = "";
-          rightHeaders
-            .querySelectorAll<HTMLElement>("[data-era-ch-header]")
-            .forEach((el) => {
-              el.style.top = "";
-            });
           rightItems
             .querySelectorAll<HTMLElement>("[data-era-year-item]")
             .forEach((card) => {
@@ -1914,14 +2135,6 @@ export function CompaniesChapters() {
               card.style.bottom = "";
               card.style.transform = "";
               card.style.transformOrigin = "";
-            });
-          rightItems
-            .querySelectorAll<HTMLElement>(
-              ".eitem-content, .eitem-headline, .eitem-tagline, .eitem-points-list"
-            )
-            .forEach((el) => {
-              el.style.gap = "";
-              el.style.fontSize = "";
             });
           yearDigits.style.fontSize = "";
           allOdoCells.forEach((cell, c) => {
@@ -1954,11 +2167,9 @@ export function CompaniesChapters() {
       });
     };
   }, [
-    chapters,
     firstYearNum,
     firstYearStr,
     fontsLoaded,
-    getChapterForItem,
     getThemeForItem,
     itemToRailTickIdx,
     items,
@@ -1969,222 +2180,27 @@ export function CompaniesChapters() {
   ]);
 
   const handleRailTickClick = (itemIdx: number) => {
+    if (goToSlideRef.current) {
+      goToSlideRef.current(itemIdx);
+      return;
+    }
     const st = pinStRef.current;
     const progress = labelProgressMapRef.current.get(itemIdx);
     if (!st || progress === undefined) return;
     const targetY = st.start + (st.end - st.start) * progress;
     const loco = getLocomotiveScroll();
     if (loco) {
-      loco.scrollTo(targetY, { duration: 1.0 });
+      loco.scrollTo(targetY, { duration: reducedMotion ? 0 : 0.72 });
     } else {
-      window.scrollTo({ top: targetY, behavior: "smooth" });
+      window.scrollTo({
+        top: targetY,
+        behavior: reducedMotion ? "auto" : "smooth",
+      });
     }
   };
 
   // ============================================================================
-  // REDUCED MOTION: Static, all chapters visible immediately
-  // ============================================================================
-  if (reducedMotion) {
-    return (
-      <div className="space-y-12 pb-16">
-        <div
-          className="mx-auto max-w-7xl px-6 sm:px-10 text-center pb-[4vh]"
-          style={{ paddingTop: `${CONFIG.header.paddingTopVh}vh` }}
-        >
-          <div className="mx-auto max-w-3xl space-y-4">
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-green)]">
-              {siteContent.companiesSection.eyebrow}
-            </p>
-            <h2
-              id="companies-heading"
-              className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[var(--color-navy)] leading-[1.05]"
-            >
-              <MilestoneHeading />
-            </h2>
-            <p className="text-base sm:text-lg text-[var(--color-navy-muted)] leading-relaxed">
-              <MilestoneSubtitle />
-            </p>
-          </div>
-        </div>
-
-        <div className="mx-auto max-w-7xl px-[3vw] space-y-10">
-          {chapters.map((ch, cIdx) => {
-            const pal = getResolvedEraPalette(ch.theme, CONFIG.ERA_WASH_MODE);
-            const chItems = items.filter((it) => getChapterForItem(it) === cIdx);
-            return (
-              <section
-                key={ch.id}
-                className="rounded-[28px] p-10 space-y-8 shadow-sm"
-                style={{ backgroundColor: pal.bg, color: pal.text }}
-              >
-                <div className="flex items-baseline justify-between border-b border-current/15 pb-4">
-                  <h3
-                    className="text-5xl font-extrabold uppercase tracking-[-0.015em]"
-                    style={{ fontFamily: EDITORIAL_DISPLAY_FONT }}
-                  >
-                    {ch.no} / 0{chapters.length} — {ch.title}
-                  </h3>
-                  <span
-                    className="text-xs font-semibold uppercase tracking-[0.2em]"
-                    style={{ color: pal.accentText }}
-                  >
-                    {ch.label} · {getChapterYearSpanLabel(ch)}
-                  </span>
-                </div>
-                <div className="space-y-8">
-                  {chItems.map((it, itIdx) => {
-                    const globalIdx = items.indexOf(it);
-                    const milestoneNum =
-                      globalIdx >= 0 ? milestoneNumberByItem[globalIdx] : null;
-                    const displayYear = it.label ?? it.year;
-                    const eyebrowText =
-                      milestoneNum !== null
-                        ? `${displayYear} · ${it.chapter} · Milestone ${milestoneNum} of ${milestoneTotal}`
-                        : `${it.eraLabel ?? it.headline} · ${it.chapter}`;
-                    const footerCompanies = resolveSlideLogos(it, companiesMap);
-                    const footerLinks = footerCompanies.filter((c) => Boolean(c.url));
-                    const itemPal = getResolvedEraPalette(
-                      getThemeForItem(it),
-                      CONFIG.ERA_WASH_MODE
-                    );
-                    return (
-                      <div
-                        key={`${it.year}-${it.type}-${itIdx}`}
-                        className="flex flex-col gap-6 rounded-2xl p-6 sm:p-8"
-                        style={{
-                          backgroundColor: itemPal.bgCss,
-                          color: itemPal.textCss,
-                        }}
-                      >
-                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                          <div className="lg:col-span-4">
-                            <p
-                              className="text-6xl sm:text-7xl font-extrabold tracking-[-0.02em] leading-none"
-                              style={{ fontFamily: EDITORIAL_DISPLAY_FONT }}
-                            >
-                              <span
-                                style={{
-                                  WebkitTextStroke: `2.5px ${itemPal.outlineCss}`,
-                                  color: "transparent",
-                                }}
-                              >
-                                {it.year.slice(0, 2)}
-                              </span>
-                              <span style={{ color: itemPal.accentCss }}>
-                                {it.year.slice(2)}
-                              </span>
-                            </p>
-                          </div>
-                          <div className="lg:col-span-8 space-y-4">
-                            <p
-                              className="text-xs font-bold uppercase tracking-[0.16em]"
-                              style={{ color: itemPal.accentTextCss }}
-                            >
-                              {eyebrowText}
-                            </p>
-                            <h4
-                              className="text-2xl sm:text-3xl font-extrabold uppercase tracking-tight leading-[1.06]"
-                              style={NO_HYPHEN_WRAP_STYLE}
-                            >
-                              {it.headline}
-                            </h4>
-                            <p
-                              className="font-serif italic text-lg sm:text-xl leading-snug"
-                              style={{ color: itemPal.accentTextCss }}
-                            >
-                              {it.tagline}
-                            </p>
-                            <div>
-                              <span
-                                className="inline-flex items-center rounded-full px-3 py-1 text-xs sm:text-sm font-semibold"
-                                style={{
-                                  border: `1px solid color-mix(in srgb, ${itemPal.accentCss} 55%, transparent)`,
-                                  backgroundColor: `color-mix(in srgb, ${itemPal.accentCss} 14%, transparent)`,
-                                  color: itemPal.accentTextCss,
-                                }}
-                              >
-                                {it.proof}
-                              </span>
-                            </div>
-                            <ul className="space-y-2 text-[15px] sm:text-[16px] leading-[1.5] max-w-[54ch]">
-                              {it.points.slice(0, 4).map((pt, pIdx) => (
-                                <li key={pIdx} className="flex items-start gap-2.5">
-                                  <span
-                                    aria-hidden="true"
-                                    className="mt-[0.5em] h-1.5 w-1.5 rounded-full shrink-0"
-                                    style={{ backgroundColor: itemPal.accentCss }}
-                                  />
-                                  <span>{pt}</span>
-                                </li>
-                              ))}
-                            </ul>
-                          </div>
-                        </div>
-
-                        {(footerCompanies.length > 0 || footerLinks.length > 0) && (
-                          <footer
-                            className="w-full pt-4 border-t flex flex-wrap items-center justify-between gap-3"
-                            style={{ borderColor: itemPal.dividerCss }}
-                          >
-                            <div className="flex flex-wrap items-center gap-2.5">
-                              {footerCompanies.map((comp) => (
-                                <div
-                                  key={comp.id}
-                                  className="inline-flex items-center rounded-lg px-2 py-1 shadow-sm"
-                                  style={{
-                                    backgroundColor: itemPal.surfaceBgCss,
-                                    border: "1px solid rgba(11, 29, 58, 0.1)",
-                                  }}
-                                >
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img
-                                    src={comp.logo}
-                                    alt={`${comp.name} logo`}
-                                    className="block h-[clamp(28px,4vw,44px)] w-auto max-w-[130px] object-contain"
-                                  />
-                                </div>
-                              ))}
-                            </div>
-                            {footerLinks.length > 0 && (
-                              <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
-                                {footerLinks.map((comp) => (
-                                  <a
-                                    key={comp.id}
-                                    href={comp.url}
-                                    target="_blank"
-                                    rel="noopener"
-                                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold shadow-sm whitespace-nowrap"
-                                    style={{
-                                      backgroundColor: itemPal.buttonBgCss,
-                                      color: itemPal.buttonTextCss,
-                                    }}
-                                  >
-                                    <span>
-                                      {footerLinks.length === 1
-                                        ? "Visit website"
-                                        : comp.buttonLabel}
-                                    </span>
-                                    <span aria-hidden="true">↗</span>
-                                  </a>
-                                ))}
-                              </div>
-                            )}
-                          </footer>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              </section>
-            );
-          })}
-        </div>
-      </div>
-    );
-  }
-
-  // ============================================================================
-  // DESKTOP (>=1024px) Pinned 7-Era Scenes Stage (<= 5 screens scroll budget)
+  // UNIFIED PINNED STAGE (Desktop >=1024px & Mobile <1024px; fades-only on reduced motion)
   // ============================================================================
   const initialPalette = getResolvedEraPalette(
     getThemeForItem(items[0]),
@@ -2219,14 +2235,14 @@ export function CompaniesChapters() {
             {announcedYear}
           </div>
 
-          {/* Subtle Topographic Contour Layer (700ms ease-in-out opacity/filter cross-fade) */}
+          {/* Subtle Topographic Contour Layer (800ms ease-in-out opacity/filter cross-fade) */}
           <div
             aria-hidden="true"
             className="era-topo-layer pointer-events-none absolute -left-[30vw] -top-[20vh] w-[160vw] h-[160vh] z-[1] will-change-transform"
             style={{
               opacity: initialPalette.isDeep ? 0.06 : 0.08,
               filter: initialPalette.isDeep ? "invert(1)" : "none",
-              transition: "opacity 700ms ease-in-out, filter 700ms ease-in-out",
+              transition: "opacity 800ms ease-in-out, filter 800ms ease-in-out",
             }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -2293,154 +2309,40 @@ export function CompaniesChapters() {
               className="hidden lg:block lg:col-start-1 lg:col-span-6 h-full relative"
             />
 
-            {/* Right / Content Area: Stacked Chapter Header + Time-Swapped Items */}
+            {/* Right / Content Area: Vertically Centred Items + Pinned Footer */}
             <div
               ref={rightSlotRef}
               data-slot="chapter-content"
               className="relative flex-1 min-h-0 lg:col-start-7 lg:col-span-6 lg:h-full"
             >
-              {/* Chapter Titles Container */}
-              <div
-                ref={rightHeadersRef}
-                className="absolute inset-x-0 top-0 z-20 lg:relative pt-0 lg:pt-5 pr-0 lg:pr-[1vw] min-h-0 lg:min-h-[96px]"
-              >
-                {chapters.map((ch, cIdx) => (
-                  <div
-                    key={ch.id}
-                    data-era-ch-header={cIdx}
-                    className={`space-y-1 lg:space-y-1.5 ${
-                      cIdx === 0
-                        ? "absolute top-0 inset-x-0 lg:relative"
-                        : "absolute top-0 lg:top-5 left-0 right-0 lg:right-[1vw]"
-                    }`}
-                    style={{ opacity: 0 }}
-                  >
-                    <div
-                      className="era-color-fade mb-2 h-[1.5px] w-14"
-                      style={{ backgroundColor: "var(--era-secondary)" }}
-                    />
-                    <p
-                      className="era-color-fade text-xs font-bold uppercase tracking-[0.2em]"
-                      style={{ color: "var(--era-accent-text)" }}
-                    >
-                      {ch.no} / 0{chapters.length} · {ch.label}
-                    </p>
-                    <h3
-                      className="era-chapter-title era-color-fade font-extrabold uppercase tracking-[-0.015em] leading-[0.88]"
-                      style={{
-                        fontFamily: EDITORIAL_DISPLAY_FONT,
-                        fontSize: CONFIG.chapterHeader.titleClamp,
-                        color: "var(--era-text)",
-                        ...NO_HYPHEN_WRAP_STYLE,
-                      }}
-                    >
-                      {ch.title}
-                    </h3>
-                  </div>
-                ))}
-              </div>
-
-              {/* Active Slide Copy + Pinned Footer Container (below chapter title, clear of bottom rail) */}
+              {/* Active Slide Copy + Pinned Footer Container */}
               <div
                 ref={rightItemsRef}
-                className="absolute inset-0 lg:inset-x-0 lg:bottom-3 z-20 pr-0 lg:pr-[1vw] overflow-visible"
+                className="absolute inset-0 lg:inset-x-0 lg:top-0 lg:bottom-3 z-20 pr-0 lg:pr-[1vw] overflow-visible"
               >
                 {items.map((item, idx) => {
-                  const chIdx = getChapterForItem(item);
-                  const milestoneNum = milestoneNumberByItem[idx];
-                  const displayYear = item.label ?? item.year;
-                  const eyebrowText =
-                    milestoneNum !== null
-                      ? `${displayYear} · ${item.chapter} · Milestone ${milestoneNum} of ${milestoneTotal}`
-                      : `${item.eraLabel ?? item.headline} · ${item.chapter}`;
                   const footerCompanies = resolveSlideLogos(item, companiesMap);
-                  const footerLinks = footerCompanies.filter((c) => Boolean(c.url));
 
                   return (
                     <article
                       key={`${item.year}-${item.type}-${idx}`}
                       data-era-year-item={idx}
-                      data-era-ch-idx={chIdx}
                       className="absolute inset-0 flex flex-col justify-between overflow-hidden"
                       style={{ opacity: 0 }}
                     >
-                      <div className="eitem-content flex-1 min-h-0 flex flex-col justify-center gap-3 sm:gap-4 lg:gap-5 max-w-[54ch] py-1 lg:py-2">
-                        <p
-                          className="eitem-eyebrow era-color-fade text-[11px] sm:text-xs font-bold uppercase tracking-[0.16em]"
-                          style={{ color: "var(--era-accent-text)" }}
-                        >
-                          {eyebrowText}
-                        </p>
+                      <SlideTextBlock
+                        item={item}
+                        className="flex-1 min-h-0 py-1 lg:py-2"
+                      />
 
-                        <h4
-                          className="eitem-headline era-color-fade font-extrabold uppercase tracking-tight leading-[1.06]"
-                          style={{
-                            fontSize: "clamp(1.3rem, 2.7vw, 2.35rem)",
-                            color: "var(--era-text)",
-                            ...NO_HYPHEN_WRAP_STYLE,
-                          }}
-                        >
-                          {item.headline}
-                        </h4>
-
-                        <p
-                          className="eitem-tagline era-color-fade font-serif italic leading-snug"
-                          style={{
-                            fontSize: "clamp(0.95rem, 1.35vw, 1.25rem)",
-                            color: "var(--era-accent-text)",
-                          }}
-                        >
-                          {item.tagline}
-                        </p>
-
-                        <div className="eitem-proof">
-                          <span
-                            className="era-color-fade inline-flex items-center rounded-full px-3 py-1 text-xs sm:text-[13px] font-semibold tracking-wide"
-                            style={{
-                              border:
-                                "1px solid color-mix(in srgb, var(--era-accent) 55%, transparent)",
-                              backgroundColor:
-                                "color-mix(in srgb, var(--era-accent) 14%, transparent)",
-                              color: "var(--era-accent-text)",
-                            }}
-                          >
-                            {item.proof}
-                          </span>
-                        </div>
-
-                        <ul
-                          className="eitem-points-list era-color-fade space-y-1.5 sm:space-y-2 leading-[1.48]"
-                          style={{
-                            fontSize: "clamp(0.84rem, 1.08vw, 1.02rem)",
-                            color: "var(--era-text)",
-                            ...NO_HYPHEN_WRAP_STYLE,
-                          }}
-                        >
-                          {item.points.slice(0, 4).map((pt, pIdx) => (
-                            <li
-                              key={pIdx}
-                              className="eitem-point flex items-start gap-2.5"
+                      {footerCompanies.length > 0 && (
+                        <footer className="eitem-footer era-color-fade w-full shrink-0 pt-2.5 sm:pt-3 pb-[max(4px,env(safe-area-inset-bottom))] grid grid-cols-1 min-[360px]:grid-cols-2 min-[700px]:flex min-[700px]:flex-wrap items-start gap-3 min-[360px]:gap-3.5 min-[700px]:gap-5 xl:gap-6">
+                          {footerCompanies.map((comp) => (
+                            <div
+                              key={comp.id}
+                              className="eitem-footer-col flex flex-col items-start gap-2 sm:gap-2.5 min-w-0"
                             >
-                              <span
-                                aria-hidden="true"
-                                className="era-color-fade mt-[0.48em] h-1.5 w-1.5 rounded-full shrink-0"
-                                style={{ backgroundColor: "var(--era-accent)" }}
-                              />
-                              <span>{pt}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-
-                      {(footerCompanies.length > 0 || footerLinks.length > 0) && (
-                        <footer
-                          className="eitem-footer era-color-fade w-full shrink-0 pt-2.5 sm:pt-3 pb-[max(4px,env(safe-area-inset-bottom))] border-t flex flex-wrap items-center justify-between gap-2.5 sm:gap-3"
-                          style={{ borderColor: "var(--era-divider)" }}
-                        >
-                          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
-                            {footerCompanies.map((comp) => (
                               <div
-                                key={comp.id}
                                 className="inline-flex items-center rounded-lg px-2 py-1 shadow-sm"
                                 style={{
                                   backgroundColor: "var(--era-surface-bg)",
@@ -2451,36 +2353,27 @@ export function CompaniesChapters() {
                                 <img
                                   src={comp.logo}
                                   alt={`${comp.name} logo`}
-                                  className="block h-[clamp(28px,4vw,44px)] w-auto max-w-[116px] lg:max-w-[128px] object-contain"
+                                  className="block h-[clamp(28px,4vw,44px)] w-auto max-w-[122px] xl:max-w-[130px] object-contain"
                                 />
                               </div>
-                            ))}
-                          </div>
 
-                          {footerLinks.length > 0 && (
-                            <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
-                              {footerLinks.map((comp) => (
+                              {comp.url && (
                                 <a
-                                  key={comp.id}
                                   href={comp.url}
                                   target="_blank"
                                   rel="noopener"
-                                  className="era-color-fade inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] sm:text-xs font-semibold shadow-sm transition-opacity duration-200 hover:opacity-90 whitespace-nowrap"
+                                  className="era-color-fade inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-semibold shadow-sm transition-opacity duration-200 hover:opacity-90 whitespace-nowrap"
                                   style={{
                                     backgroundColor: "var(--era-button-bg)",
                                     color: "var(--era-button-text)",
                                   }}
                                 >
-                                  <span>
-                                    {footerLinks.length === 1
-                                      ? "Visit website"
-                                      : comp.buttonLabel}
-                                  </span>
+                                  <span>{comp.buttonLabel}</span>
                                   <span aria-hidden="true">↗</span>
                                 </a>
-                              ))}
+                              )}
                             </div>
-                          )}
+                          ))}
                         </footer>
                       )}
                     </article>
@@ -2496,16 +2389,16 @@ export function CompaniesChapters() {
             className="pointer-events-none absolute top-0 z-20 will-change-transform"
             style={{ left: `${CONFIG.opening.leftPaddingVw}vw` }}
           >
-            <div className="overflow-hidden mb-1.5 lg:mb-3">
-              <p
-                className="open-year-label era-color-fade text-center font-serif italic text-lg sm:text-2xl xl:text-3xl will-change-transform"
-                style={{ color: "var(--era-text)" }}
-              >
-                {activeSlide?.type === "intro"
-                  ? activeSlide.eraLabel ?? activeSlide.headline
-                  : openingLabel}
-              </p>
-            </div>
+            {leftIntroCaption ? (
+              <div className="hidden lg:block overflow-hidden mb-3">
+                <p
+                  className="open-year-label era-color-fade text-center font-serif italic text-lg sm:text-2xl xl:text-3xl will-change-transform"
+                  style={{ color: "var(--era-text)" }}
+                >
+                  {leftIntroCaption}
+                </p>
+              </div>
+            ) : null}
 
             <div
               ref={yearDigitsRef}
@@ -2582,23 +2475,35 @@ export function CompaniesChapters() {
               className="relative z-40 shrink-0 mt-auto flex items-center px-3 sm:px-5 pt-2 pb-[calc(12px+env(safe-area-inset-bottom))] lg:mt-0 lg:absolute lg:inset-x-0 lg:bottom-0 lg:h-[56px] lg:px-[3vw] lg:py-0"
             >
               <div className="relative w-full lg:h-full flex flex-col justify-center">
-                {/* Progress track line & active fill in active era's accent colour */}
-                <div className="relative w-full h-[2px] flex overflow-hidden rounded-full">
-                  <div
-                    className="w-full h-full"
+                {/* Progress track line, fill & gliding active dot in active era's accent colour */}
+                <div className="relative w-full h-[2px] flex items-center">
+                  <div className="relative w-full h-full flex overflow-hidden rounded-full">
+                    <div
+                      className="w-full h-full"
+                      style={{
+                        backgroundColor: "var(--era-accent)",
+                        opacity: 0.28,
+                      }}
+                    />
+                    <div
+                      ref={railFillRef}
+                      className="absolute inset-0 origin-left will-change-transform"
+                      style={{ backgroundColor: "var(--era-accent)" }}
+                    />
+                  </div>
+                  <span
+                    ref={railDotRef}
+                    aria-hidden="true"
+                    className="era-rail-dot-active pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 rounded-full w-[11px] h-[11px] lg:w-[13px] lg:h-[13px] shadow-sm"
                     style={{
+                      left: "0%",
                       backgroundColor: "var(--era-accent)",
-                      opacity: 0.28,
+                      border: "2px solid var(--era-text)",
                     }}
-                  />
-                  <div
-                    ref={railFillRef}
-                    className="absolute inset-0 origin-left will-change-transform"
-                    style={{ backgroundColor: "var(--era-accent)" }}
                   />
                 </div>
 
-                {/* Clickable Year Ticks (dynamically representing each entity from its starting year) */}
+                {/* Clickable Year Ticks (dynamically aligned to exact % stops) */}
                 <div className="relative w-full flex items-start justify-between -mt-[5px]">
                   {railTicks.map((tick, tickIdx) => {
                     const activeRailTickIdx =
@@ -2611,23 +2516,22 @@ export function CompaniesChapters() {
                         type="button"
                         onClick={() => handleRailTickClick(tick.firstItemIdx)}
                         aria-label={tick.year}
-                        className="group relative flex flex-col items-center gap-1 focus:outline-none cursor-pointer before:content-[''] before:absolute before:-inset-y-3 before:-inset-x-1 lg:before:hidden"
+                        className="group relative flex flex-col items-center focus:outline-none cursor-pointer w-[7px] lg:w-[9px] before:content-[''] before:absolute before:-inset-y-3 before:-inset-x-2"
                         aria-current={isActive ? "step" : undefined}
                       >
                         <span
-                          className="block rounded-full transition-transform duration-200 w-[7px] h-[7px] lg:w-[9px] lg:h-[9px]"
+                          className="block rounded-full transition-transform duration-300 w-[7px] h-[7px] lg:w-[9px] lg:h-[9px]"
                           style={{
                             backgroundColor: isActive
-                              ? "var(--era-accent)"
+                              ? "transparent"
                               : "var(--era-bg)",
                             border: `2px solid ${
-                              isActive ? "var(--era-text)" : "var(--era-accent)"
+                              isActive ? "transparent" : "var(--era-accent)"
                             }`,
-                            transform: isActive ? "scale(1.3)" : "scale(1)",
                           }}
                         />
                         <span
-                          className="leading-none whitespace-nowrap text-[9px] sm:text-[11px] lg:text-[12px]"
+                          className="mt-1 leading-none whitespace-nowrap text-[9px] sm:text-[11px] lg:text-[12px] transition-opacity duration-300"
                           style={{
                             fontWeight: isActive ? 700 : 500,
                             color: "var(--era-text)",
