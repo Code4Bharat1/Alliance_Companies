@@ -1,7 +1,6 @@
 "use client";
 
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import Image from "next/image";
 import { gsap, ScrollTrigger } from "@/lib/gsap";
 import { getLocomotiveScroll } from "@/lib/scroll";
 import {
@@ -50,10 +49,10 @@ const CONFIG = {
   timing: {
     introHoldVh: 20, // Existing centered dwell after pin engages
     moveLeftScrollVh: 60, // Existing move-left segment
-    yearStepVh: 18, // Base scroll window per milestone (14 * 18vh = 252vh)
-    chapterTransitionVh: 16, // Extra dwell across era wipes (4 * 16vh = 64vh)
-    breakVh: 38, // Full-bleed photo break (Ch 3 -> Ch 4)
-    finaleVh: 46, // Final 2026 ecosystem scene hold
+    yearStepVh: 15, // Base scroll window per slide
+    chapterTransitionVh: 14, // Extra dwell across chapter changes
+    breakVh: 38,
+    finaleVh: 40, // Final 2026 scene hold
     exitReleaseVh: 20, // Footer entry release
     moveEase: "power2.inOut",
     fallInDurationSec: 0.36,
@@ -63,9 +62,9 @@ const CONFIG = {
     fallOutDurationSec: 0.19,
     fallOutTiltDeg: 6,
     fallOutEase: "power2.in",
-    wipeDurationSec: 0.85,
-    wipeReverseSec: 0.55,
-    itemSwapSec: 0.38,
+    wipeDurationSec: 0.7,
+    wipeReverseSec: 0.7,
+    itemSwapSec: 0.48,
     statCountSec: 1.1,
   },
   snap: {
@@ -261,12 +260,10 @@ function contrastRatio(fgHex: string, bgHex: string): number | null {
   return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
 }
 
-function getDisplayDateLabel(item: TimelineItem): string {
-  return item.dateLabel ?? item.yearLabel ?? item.year;
-}
-
 interface ResolvedTimelineCompany {
+  id: string;
   name: string;
+  buttonLabel: string;
   logo: string;
   url: string;
 }
@@ -276,20 +273,61 @@ function resolveTimelineCompany(
   companiesMap: Map<string, CompanyItem>
 ): ResolvedTimelineCompany | undefined {
   if (!companyKey) return undefined;
-  if (companyKey === "alliance-group") {
+  if (companyKey === "group" || companyKey === "alliance-group") {
     return {
+      id: "group",
       name: "Alliance Group",
-      logo: "/assets/alliance-icon.svg",
+      buttonLabel: "",
+      logo: "/logo/alliance_logo.png",
       url: "",
     };
   }
   const found = companiesMap.get(companyKey);
   if (!found) return undefined;
-  return {
+  const displayMeta: Record<string, { name: string; buttonLabel: string }> = {
+    "student-alliance": {
+      name: "Student Alliance",
+      buttonLabel: "Visit Student Alliance",
+    },
+    "edu-momentum": {
+      name: "Edu Momentum LLP",
+      buttonLabel: "Visit Edu Momentum",
+    },
+    "nexcore-alliance": {
+      name: "Nexcore Alliance",
+      buttonLabel: "Visit Nexcore Alliance",
+    },
+    "nexcore-institute": {
+      name: "Nexcore Institute of Technology",
+      buttonLabel: "Visit Nexcore Institute",
+    },
+  };
+  const meta = displayMeta[found.id] ?? {
     name: found.name,
+    buttonLabel: `Visit ${found.name}`,
+  };
+  return {
+    id: found.id,
+    name: meta.name,
+    buttonLabel: meta.buttonLabel,
     logo: found.logo,
     url: found.url,
   };
+}
+
+function resolveSlideLogos(
+  item: TimelineItem,
+  companiesMap: Map<string, CompanyItem>
+): ResolvedTimelineCompany[] {
+  const keys =
+    item.logos && item.logos.length > 0
+      ? item.logos
+      : item.companyKey
+        ? [item.companyKey]
+        : [];
+  return keys
+    .map((k) => resolveTimelineCompany(k, companiesMap))
+    .filter((c): c is ResolvedTimelineCompany => Boolean(c));
 }
 
 function getChapterYearSpanLabel(chapter: EraChapterSpec): string {
@@ -298,125 +336,23 @@ function getChapterYearSpanLabel(chapter: EraChapterSpec): string {
   return first === last ? `${first}` : `${first}–${last}`;
 }
 
-/**
- * Parse numeric stat token (e.g. "2,213" -> 2213, "23,000+" -> 23000 with suffix "+").
- * Skips strings with leading month text like "July 2011" so only pure numeric stats count up.
- */
-function parseNumericStat(value: string): {
-  target: number;
-  suffix: string;
-  useCommas: boolean;
-} | null {
-  const trimmed = value.trim();
-  const match = trimmed.match(/^(\d[\d,]*)([a-zA-Z+]*)$/);
-  if (!match) return null;
-  const numStr = match[1];
-  const suffix = match[2] ?? "";
-  const target = Number.parseInt(numStr.replace(/,/g, ""), 10);
-  if (Number.isNaN(target)) return null;
-  return {
-    target,
-    suffix,
-    useCommas: numStr.includes(","),
-  };
-}
-
-function formatStatCount(
-  current: number,
-  useCommas: boolean,
-  suffix: string
-): string {
-  const rounded = Math.round(current);
-  const formatted = useCommas
-    ? rounded.toLocaleString("en-US")
-    : String(rounded);
-  return `${formatted}${suffix}`;
-}
-
-function getSplitVisualLines(el: HTMLElement): HTMLElement[] {
-  if (el.dataset.rawText === undefined) {
-    el.dataset.rawText = el.textContent ?? "";
-  }
-  const rawText = el.dataset.rawText;
-
-  const words = rawText.trim().split(/\s+/).filter(Boolean);
-  if (!words.length) return [];
-
-  el.innerHTML = "";
-  const wordSpans: HTMLSpanElement[] = words.map((word, idx) => {
-    const span = document.createElement("span");
-    span.style.whiteSpace = "nowrap";
-    span.style.display = "inline-block";
-    span.textContent = word;
-    el.appendChild(span);
-    if (idx < words.length - 1) {
-      el.appendChild(document.createTextNode(" "));
-    }
-    return span;
-  });
-
-  const lineGroups: string[][] = [];
-  let currentTop: number | null = null;
-  let currentWords: string[] = [];
-
-  wordSpans.forEach((span, idx) => {
-    const top = span.offsetTop;
-    if (currentTop === null || Math.abs(top - currentTop) <= 4) {
-      currentTop = top;
-      currentWords.push(words[idx]);
-    } else {
-      lineGroups.push(currentWords);
-      currentTop = top;
-      currentWords = [words[idx]];
-    }
-  });
-  if (currentWords.length) {
-    lineGroups.push(currentWords);
-  }
-
-  el.innerHTML = "";
-  const lineElements: HTMLElement[] = [];
-
-  lineGroups.forEach((group) => {
-    const mask = document.createElement("span");
-    mask.className = "block overflow-hidden";
-
-    const line = document.createElement("span");
-    line.className = "era-swap-line block will-change-transform";
-    line.style.hyphens = "none";
-    line.style.overflowWrap = "normal";
-    line.style.wordBreak = "normal";
-    line.textContent = group.join(" ");
-
-    mask.appendChild(line);
-    el.appendChild(mask);
-    lineElements.push(line);
-  });
-
-  return lineElements;
-}
-
-/**
- * Irregular 7-peak wave edge along top edge of incoming era panel
- */
-function EraWaveTopSvg({ fill }: { fill: string }) {
-  return (
-    <svg
-      viewBox="0 0 1440 110"
-      preserveAspectRatio="none"
-      className="pointer-events-none absolute left-0 w-full block"
-      style={{
-        bottom: "calc(100% - 2px)",
-        height: `${CONFIG.transition.waveHeightVh}vh`,
-      }}
-      aria-hidden="true"
-    >
-      <path
-        d="M0,110 L1440,110 L1440,56 C1355,10 1280,92 1190,42 C1100,-6 1020,84 930,30 C845,-10 765,78 680,26 C590,-8 510,88 425,38 C340,-4 260,82 175,34 C95,2 40,70 0,44 Z"
-        fill={fill}
-      />
-    </svg>
+function getSlideElements(card: HTMLElement) {
+  const headerEls = gsap.utils.toArray<HTMLElement>(
+    ".eitem-eyebrow, .eitem-headline",
+    card
   );
+  const taglineEl = card.querySelector<HTMLElement>(".eitem-tagline");
+  const proofEl = card.querySelector<HTMLElement>(".eitem-proof");
+  const pointEls = gsap.utils.toArray<HTMLElement>(".eitem-point", card);
+  const footerEl = card.querySelector<HTMLElement>(".eitem-footer");
+  const allTargets = [
+    ...headerEls,
+    ...(taglineEl ? [taglineEl] : []),
+    ...(proofEl ? [proofEl] : []),
+    ...pointEls,
+    ...(footerEl ? [footerEl] : []),
+  ];
+  return { headerEls, taglineEl, proofEl, pointEls, footerEl, allTargets };
 }
 
 interface YearSegmentSpec {
@@ -434,12 +370,7 @@ function buildEraTimelinePlan() {
   const companiesMap = new Map<string, CompanyItem>(
     siteContent.companies.map((c) => [c.id, c])
   );
-  // Dynamically keep slides starting from each entity's actual starting year
-  const items = siteContent.timeline.items.filter((item) => {
-    const comp = item.companyKey ? companiesMap.get(item.companyKey) : undefined;
-    const yr = parseFourDigitYear(item.year);
-    return !comp || yr === null || yr >= comp.startYear;
-  });
+  const items: readonly TimelineItem[] = siteContent.timeline.items;
 
   const firstYearNum = parseFourDigitYear(items[0]?.year) ?? 2011;
 
@@ -453,6 +384,8 @@ function buildEraTimelinePlan() {
   };
   const getChapterForItem = (item: TimelineItem | undefined): number => {
     if (!item) return 0;
+    const byName = chapters.findIndex((c) => c.title === item.chapter);
+    if (byName >= 0) return byName;
     return getChapterForYear(parseFourDigitYear(item.year) ?? firstYearNum);
   };
   const getThemeForItem = (item: TimelineItem | undefined): EraThemeKey =>
@@ -460,19 +393,20 @@ function buildEraTimelinePlan() {
     chapters[getChapterForItem(item)]?.theme ??
     "student-alliance";
 
-  // Group consecutive slides that share the same eraTheme into background wash bands
-  const bgBands: { id: string; theme: EraThemeKey }[] = [];
-  const itemBgBandIdx: number[] = [];
+  // Milestone numbering (1..14) excludes intro slides
+  const milestoneNumberByItem: (number | null)[] = [];
+  let milestoneCounter = 0;
   items.forEach((item, idx) => {
-    const tKey = getThemeForItem(item);
-    const prevBand = bgBands[bgBands.length - 1];
-    if (!prevBand || prevBand.theme !== tKey) {
-      bgBands.push({ id: `band-${bgBands.length}-${tKey}`, theme: tKey });
+    if (item.type === "intro") {
+      milestoneNumberByItem[idx] = null;
+    } else {
+      milestoneCounter += 1;
+      milestoneNumberByItem[idx] = milestoneCounter;
     }
-    itemBgBandIdx[idx] = bgBands.length - 1;
   });
+  const milestoneTotal = milestoneCounter;
 
-  // One canonical segment per real milestone/intro slide (zero ghost years)
+  // One canonical segment per slide (intros + 14 year milestones)
   let cursorVh = CONFIG.timing.introHoldVh + CONFIG.timing.moveLeftScrollVh;
   const segments: YearSegmentSpec[] = [];
   let prevChapterIdx = 0;
@@ -482,28 +416,8 @@ function buildEraTimelinePlan() {
     const yr = parseFourDigitYear(item?.year) ?? firstYearNum;
     const chIdx = getChapterForItem(item);
 
-    if (itemIdx > 0 && chIdx !== prevChapterIdx) {
-      const prevChapter = chapters[prevChapterIdx];
-      if (prevChapter?.break) {
-        const prevYr =
-          parseFourDigitYear(items[itemIdx - 1]?.year) ?? firstYearNum;
-        const bStart = cursorVh;
-        const bEnd = cursorVh + CONFIG.timing.breakVh;
-        segments.push({
-          type: "break",
-          year: prevYr,
-          chapterIdx: prevChapterIdx,
-          itemIdx: itemIdx - 1,
-          startVh: bStart,
-          endVh: bEnd,
-          labelName: `break-${prevChapter.id}`,
-        });
-        cursorVh = bEnd;
-      }
-    }
-
     const extraTransitionVh =
-      itemIdx > 0 && chIdx !== prevChapterIdx && !chapters[prevChapterIdx]?.break
+      itemIdx > 0 && chIdx !== prevChapterIdx
         ? CONFIG.timing.chapterTransitionVh
         : 0;
     const stepVh = CONFIG.timing.yearStepVh + extraTransitionVh;
@@ -524,18 +438,23 @@ function buildEraTimelinePlan() {
 
   const totalVh = cursorVh + CONFIG.timing.finaleVh;
 
-  // Build unique chronological year ticks for the bottom rail (no SA/EM/NA/NI labels)
+  // Progress bar ticks: 14 year milestones only (intro slides map to matching year tick)
   const railTicks: { year: string; firstItemIdx: number }[] = [];
   const itemToRailTickIdx: number[] = [];
   const yearToTickIdx = new Map<string, number>();
+
   items.forEach((item, idx) => {
-    let tIdx = yearToTickIdx.get(item.year);
-    if (tIdx === undefined) {
-      tIdx = railTicks.length;
+    if (item.type === "intro") return;
+    if (!yearToTickIdx.has(item.year)) {
+      const tIdx = railTicks.length;
       yearToTickIdx.set(item.year, tIdx);
       railTicks.push({ year: item.year, firstItemIdx: idx });
     }
-    itemToRailTickIdx[idx] = tIdx;
+  });
+
+  items.forEach((item, idx) => {
+    const mapped = yearToTickIdx.get(item.year);
+    itemToRailTickIdx[idx] = mapped ?? 0;
   });
 
   return {
@@ -545,11 +464,11 @@ function buildEraTimelinePlan() {
     firstYearNum,
     firstYearStr: String(firstYearNum),
     openingLabel: siteContent.timeline.openingLabel,
+    milestoneNumberByItem,
+    milestoneTotal,
     segments,
     railTicks,
     itemToRailTickIdx,
-    bgBands,
-    itemBgBandIdx,
     getChapterForYear,
     getChapterForItem,
     getThemeForItem,
@@ -574,10 +493,6 @@ export function CompaniesChapters() {
   const rightSlotRef = useRef<HTMLDivElement | null>(null);
   const rightHeadersRef = useRef<HTMLDivElement | null>(null);
   const rightItemsRef = useRef<HTMLDivElement | null>(null);
-  const footprintRef = useRef<HTMLDivElement | null>(null);
-  const footprintFillRef = useRef<HTMLDivElement | null>(null);
-  const marqueeRef = useRef<HTMLDivElement | null>(null);
-  const breakOverlayRef = useRef<HTMLDivElement | null>(null);
   const railFillRef = useRef<HTMLDivElement | null>(null);
   const mobileYearReserveRef = useRef<HTMLDivElement | null>(null);
   const mobileFooterFadeRef = useRef<HTMLDivElement | null>(null);
@@ -585,15 +500,10 @@ export function CompaniesChapters() {
   const pinStRef = useRef<ScrollTrigger | null>(null);
   const labelProgressMapRef = useRef<Map<number, number>>(new Map());
   const hasOpeningPulsedRef = useRef(false);
-  const countedItemsRef = useRef<Set<number>>(new Set());
-  const pulsedStatesRef = useRef<Set<number>>(new Set());
 
   const [reducedMotion, setReducedMotion] = useState(false);
   const [fontsLoaded, setFontsLoaded] = useState(false);
   const [activeSlideIdx, setActiveSlideIdx] = useState<number>(0);
-  const [activeFootprintYear, setActiveFootprintYear] = useState<number>(
-    PLAN.firstYearNum
-  );
 
   const {
     chapters,
@@ -602,11 +512,11 @@ export function CompaniesChapters() {
     firstYearNum,
     firstYearStr,
     openingLabel,
+    milestoneNumberByItem,
+    milestoneTotal,
     segments,
     railTicks,
     itemToRailTickIdx,
-    bgBands,
-    itemBgBandIdx,
     getChapterForItem,
     getThemeForItem,
     totalVh,
@@ -662,14 +572,24 @@ export function CompaniesChapters() {
     });
 
     items.forEach((item) => {
-      if (item.showFirstVisitLink && item.companyKey) {
-        const comp = resolveTimelineCompany(item.companyKey, companiesMap);
-        if (!comp || !comp.logo || !comp.url) {
+      const comps = resolveSlideLogos(item, companiesMap);
+      if (item.logos.length > 0 && !comps.length) {
+        console.warn(
+          `[CompaniesChapters] Milestone (${item.headline}) is missing company logos.`
+        );
+      }
+      comps.forEach((comp) => {
+        if (!comp.logo) {
           console.warn(
-            `[CompaniesChapters] Milestone (${item.headline}) is missing company logo or url.`
+            `[CompaniesChapters] Company (${comp.name}) is missing a logo.`
           );
         }
-      }
+        if (comp.id !== "group" && !comp.url) {
+          console.warn(
+            `[CompaniesChapters] Company (${comp.name}) is missing a website URL.`
+          );
+        }
+      });
     });
   }, [companiesMap, items]);
 
@@ -742,20 +662,9 @@ export function CompaniesChapters() {
             colWraps[c]?.querySelector<HTMLElement>("[data-odo-cell]") ?? null
         );
 
-        const eraBgLayers = bgBands.map((band) =>
-          innerStage.querySelector<HTMLElement>(`[data-era-wash="${band.id}"]`)
-        );
-        const topoLayers = gsap.utils.toArray<HTMLElement>(
-          ".era-topo-layer",
-          innerStage
-        );
-        const ring2014 = innerStage.querySelector<HTMLElement>(
-          "[data-flood-ring-2014]"
-        );
-        const breakEl = breakOverlayRef.current;
-        const breakImgEl = breakEl?.querySelector<HTMLElement>(".break-photo-img");
+        const topoLayer =
+          innerStage.querySelector<HTMLElement>(".era-topo-layer");
 
-        const itemLinesMap = new Map<number, HTMLElement[]>();
         const mobileHeaderTops = new Map<number, number>();
         const mobileItemTops = new Map<number, number>();
         let currentYearStr = firstYearStr;
@@ -771,8 +680,12 @@ export function CompaniesChapters() {
           const pal = getResolvedEraPalette(themeKey, CONFIG.ERA_WASH_MODE);
           const vars = getEraCssVars(pal) as Record<string, string>;
           Object.entries(vars).forEach(([k, v]) => {
-            stage.style.setProperty(k, v);
+            sheet.style.setProperty(k, v);
           });
+          if (topoLayer) {
+            topoLayer.style.opacity = pal.isDeep ? "0.06" : "0.08";
+            topoLayer.style.filter = pal.isDeep ? "invert(1)" : "none";
+          }
         };
 
         const measureAndFitLayout = (runDevChecks: boolean) => {
@@ -944,199 +857,109 @@ export function CompaniesChapters() {
           );
           const maxHeaderH = chHeadersList.reduce(
             (mx, el) => Math.max(mx, el.offsetHeight),
-            isMobileLayout ? 52 : 90
+            isMobileLayout ? 48 : 88
           );
-          rightItems.style.top = isMobileLayout ? "" : `${maxHeaderH + 14}px`;
+          rightItems.style.top = isMobileLayout ? "" : `${maxHeaderH + 12}px`;
 
           const itemCards = gsap.utils.toArray<HTMLElement>(
             "[data-era-year-item]",
             rightItems
           );
           const availSlotH = Math.max(
-            isMobileLayout ? 160 : 180,
-            (isMobileLayout ? rightSlot.clientHeight : rightItems.clientHeight) -
-            (isMobileLayout ? 8 : 8)
+            isMobileLayout ? 180 : 200,
+            isMobileLayout ? rightSlot.clientHeight - 4 : rightItems.clientHeight
           );
 
           itemCards.forEach((card) => {
             const itemIdx = Number(card.dataset.eraYearItem ?? "-1");
             const chIdx = Number(card.dataset.eraChIdx ?? "0");
+            const contentEl = card.querySelector<HTMLElement>(".eitem-content");
             const headEl = card.querySelector<HTMLElement>(".eitem-headline");
-            const bodyEl = card.querySelector<HTMLElement>(".eitem-body");
+            const taglineEl = card.querySelector<HTMLElement>(".eitem-tagline");
             const pointsListEl = card.querySelector<HTMLElement>(
               ".eitem-points-list"
             );
-            const stampEls = gsap.utils.toArray<HTMLElement>(".era-stamp", card);
+            const footerEl = card.querySelector<HTMLElement>(".eitem-footer");
 
             card.style.transform = "";
-            card.style.transformOrigin = isMobileLayout ? "left top" : "";
+            card.style.transformOrigin = "";
             card.style.top = "";
+            card.style.bottom = "";
+            if (contentEl) contentEl.style.gap = "";
+            if (headEl) headEl.style.fontSize = "";
+            if (taglineEl) taglineEl.style.fontSize = "";
+            if (pointsListEl) pointsListEl.style.fontSize = "";
 
-            if (headEl) {
-              headEl.style.fontSize = isMobileLayout
-                ? "clamp(1rem, 2.4svh, 1.38rem)"
-                : CONFIG.chapterItem.headlineClamp;
-              if (headEl.dataset.rawText) {
-                headEl.textContent = headEl.dataset.rawText;
-              }
-            }
-            const defaultMobileBodyPx = Math.min(
-              16,
-              Math.max(13, stageHeight * 0.019)
-            );
-            const baseBodyPx = isMobileLayout
-              ? defaultMobileBodyPx
-              : CONFIG.chapterItem.bodyPx;
-            const minBodyPx = isMobileLayout ? 12 : CONFIG.chapterItem.bodyMinPx;
-            if (bodyEl) {
-              bodyEl.style.fontSize = isMobileLayout
-                ? "clamp(13px, 1.9svh, 16px)"
-                : `${baseBodyPx}px`;
-              if (bodyEl.dataset.rawText) {
-                bodyEl.textContent = bodyEl.dataset.rawText;
-              }
-            }
-            if (pointsListEl) {
-              pointsListEl.style.fontSize = isMobileLayout
-                ? "clamp(13px, 1.85svh, 15.5px)"
-                : `${baseBodyPx}px`;
-            }
-            stampEls.forEach((stEl) => {
-              stEl.style.width = isMobileLayout
-                ? vw >= 640
-                  ? "148px"
-                  : "122px"
-                : `${CONFIG.chapterItem.stampWidthVw}vw`;
-            });
-
-            const marqueeReserve =
-              chIdx === 2
-                ? isMobileLayout
-                  ? 58
-                  : CONFIG.marquee.heightPx + 14
-                : 0;
             const chHeadEl = chHeadersList[chIdx];
-            const chH = chHeadEl ? chHeadEl.offsetHeight : 54;
+            const chH = chHeadEl ? chHeadEl.offsetHeight : 52;
             const headerGap = isMobileLayout
-              ? stageHeight < 640
-                ? 8
-                : 12
+              ? stageHeight < 660
+                ? 6
+                : 10
               : 0;
+            const topPad = isMobileLayout ? (stageHeight < 660 ? 2 : 8) : 0;
+
+            if (isMobileLayout) {
+              mobileHeaderTops.set(itemIdx, topPad);
+              mobileItemTops.set(itemIdx, topPad + chH + headerGap);
+              card.style.top = `${topPad + chH + headerGap}px`;
+              card.style.bottom = "4px";
+            }
 
             const cardMaxH = isMobileLayout
-              ? Math.max(120, availSlotH - marqueeReserve - chH - headerGap - 12)
-              : Math.max(160, availSlotH - marqueeReserve);
+              ? Math.max(150, availSlotH - (topPad + chH + headerGap) - 4)
+              : Math.max(200, availSlotH);
 
-            if (card.scrollHeight > cardMaxH && headEl && isMobileLayout) {
+            const getNeededH = () =>
+              (contentEl ? contentEl.scrollHeight : card.scrollHeight) +
+              (footerEl ? footerEl.offsetHeight : 0);
+
+            if (getNeededH() > cardMaxH && contentEl) {
+              contentEl.style.gap = isMobileLayout ? "6px" : "10px";
+            }
+
+            if (getNeededH() > cardMaxH && headEl) {
               let hFs = Number.parseFloat(getComputedStyle(headEl).fontSize);
-              while (card.scrollHeight > cardMaxH && hFs > 14) {
+              const minHFs = isMobileLayout ? 17 : 20;
+              while (getNeededH() > cardMaxH && hFs > minHFs) {
                 hFs -= 1;
                 headEl.style.fontSize = `${hFs}px`;
               }
             }
 
-            if (card.scrollHeight > cardMaxH && (bodyEl || pointsListEl)) {
-              for (
-                let fs = baseBodyPx - 0.5;
-                fs >= minBodyPx;
-                fs -= 0.5
-              ) {
-                if (bodyEl) bodyEl.style.fontSize = `${fs}px`;
-                if (pointsListEl) pointsListEl.style.fontSize = `${fs}px`;
-                if (card.scrollHeight <= cardMaxH) break;
+            if (getNeededH() > cardMaxH && taglineEl) {
+              let tFs = Number.parseFloat(getComputedStyle(taglineEl).fontSize);
+              const minTFs = 13;
+              while (getNeededH() > cardMaxH && tFs > minTFs) {
+                tFs -= 0.5;
+                taglineEl.style.fontSize = `${tFs}px`;
               }
             }
 
-            if (card.scrollHeight > cardMaxH && stampEls.length) {
-              if (isMobileLayout) {
-                for (let wPx = 114; wPx >= 68; wPx -= 4) {
-                  stampEls.forEach((stEl) => {
-                    stEl.style.width = `${wPx}px`;
-                  });
-                  if (card.scrollHeight <= cardMaxH) break;
-                }
-              } else {
-                for (
-                  let wVw = CONFIG.chapterItem.stampWidthVw - 0.6;
-                  wVw >= 7.8;
-                  wVw -= 0.6
-                ) {
-                  stampEls.forEach((stEl) => {
-                    stEl.style.width = `${wVw}vw`;
-                  });
-                  if (card.scrollHeight <= cardMaxH) break;
-                }
+            if (getNeededH() > cardMaxH && pointsListEl) {
+              let pFs = Number.parseFloat(getComputedStyle(pointsListEl).fontSize);
+              const minPFs = 12.5;
+              while (getNeededH() > cardMaxH && pFs > minPFs) {
+                pFs -= 0.5;
+                pointsListEl.style.fontSize = `${pFs}px`;
               }
             }
 
-            let mobileScale = 1;
-            if (isMobileLayout && card.scrollHeight > cardMaxH) {
-              mobileScale = Math.max(0.8, cardMaxH / card.scrollHeight);
-              card.style.transform = `scale(${mobileScale.toFixed(4)})`;
-            }
-
-            if (isMobileLayout) {
-              const totalVisualH = chH + headerGap + card.scrollHeight * mobileScale;
-              const freeSpace = Math.max(
-                0,
-                availSlotH - marqueeReserve - totalVisualH - 12
-              );
-              const topPad = Math.max(
-                8,
-                Math.min(34, Math.round(freeSpace * 0.25))
-              );
-              mobileHeaderTops.set(itemIdx, topPad);
-              mobileItemTops.set(itemIdx, topPad + chH + headerGap);
-            }
-
-            const effectiveCardH = card.scrollHeight * mobileScale;
+            const effectiveCardH = getNeededH();
             if (
               runDevChecks &&
               process.env.NODE_ENV === "development" &&
-              effectiveCardH > cardMaxH + 6
+              effectiveCardH > cardMaxH + 4
             ) {
               console.warn(
                 `[CompaniesChapters] Item #${itemIdx} exceeds vertical column height (${Math.round(effectiveCardH)}px > ${cardMaxH}px).`
               );
             }
-
-            const headLines = headEl ? getSplitVisualLines(headEl) : [];
-            const bodyLines = bodyEl ? getSplitVisualLines(bodyEl) : [];
-            itemLinesMap.set(itemIdx, [...headLines, ...bodyLines]);
           });
         };
 
         applyEraCssVars(getThemeForItem(items[0]));
         measureAndFitLayout(true);
-
-        // Dev check: stamps vs copy blocks overlap (desktop editorial bleed check)
-        if (process.env.NODE_ENV === "development" && !isMobileLayout) {
-          items.forEach((item, idx) => {
-            const textCard = rightItems.querySelector<HTMLElement>(
-              `[data-era-year-item="${idx}"]`
-            );
-            if (!textCard) return;
-            const stampEls = gsap.utils.toArray<HTMLElement>(
-              ".era-stamp",
-              textCard
-            );
-            const copyBox = textCard.querySelector<HTMLElement>(".eitem-copy-box");
-            if (!copyBox || !stampEls.length) return;
-            const cRect = copyBox.getBoundingClientRect();
-            stampEls.forEach((stEl, sIdx) => {
-              const sRect = stEl.getBoundingClientRect();
-              const hitX =
-                sRect.left < cRect.right - 2 && sRect.right > cRect.left + 2;
-              const hitY =
-                sRect.top < cRect.bottom - 2 && sRect.bottom > cRect.top + 2;
-              if (hitX && hitY) {
-                console.warn(
-                  `[CompaniesChapters] Stamp #${sIdx + 1} overlaps text block for year "${item.year}".`
-                );
-              }
-            });
-          });
-        }
 
         // Initial sheet & entry states
         gsap.set(headerEl, { yPercent: 0, opacity: 1, force3D: true });
@@ -1148,11 +971,6 @@ export function CompaniesChapters() {
           transformOrigin: "left center",
           force3D: true,
         });
-
-        const footprintEl = footprintRef.current;
-        const marqueeEl = marqueeRef.current;
-        if (footprintEl) gsap.set(footprintEl, { autoAlpha: 0 });
-        if (marqueeEl) gsap.set(marqueeEl, { autoAlpha: 0 });
 
         // Desktop Sheet slide ScrollTrigger: rounded top + shadow clearing over last 15%
         if (!isMobileLayout) {
@@ -1290,33 +1108,6 @@ export function CompaniesChapters() {
           },
         });
 
-        // Initialize era background wash panels
-        eraBgLayers.forEach((layer, idx) => {
-          if (!layer) return;
-          if (idx === 0) {
-            gsap.set(layer, { autoAlpha: 1, yPercent: 0 });
-          } else if (idx === 1) {
-            gsap.set(layer, {
-              autoAlpha: 0,
-              clipPath: "circle(0% at 50% 55%)",
-              force3D: true,
-            });
-          } else {
-            gsap.set(layer, { autoAlpha: 0, yPercent: 100, force3D: true });
-          }
-        });
-        if (ring2014) {
-          gsap.set(ring2014, { autoAlpha: 0, scale: 0.7, y: 40, force3D: true });
-        }
-        if (breakEl) {
-          gsap.set(breakEl, {
-            autoAlpha: 0,
-            clipPath: "inset(100% 0% 0% 0%)",
-            yPercent: 0,
-            force3D: true,
-          });
-        }
-
         // Initialize ALL chapter headers & item cards strictly hidden
         const enforceExclusiveVisibility = (
           activeItem: number,
@@ -1360,18 +1151,13 @@ export function CompaniesChapters() {
               `[data-era-year-item="${idx}"]`
             );
             if (!card) return;
-            const lines = itemLinesMap.get(idx) ?? [];
-            const extras = gsap.utils.toArray<HTMLElement>(".eitem-extra", card);
-            const tiles = gsap.utils.toArray<HTMLElement>(
-              ".eco-logo-tile",
-              card
-            );
-            const stamps = gsap.utils.toArray<HTMLElement>(".era-stamp", card);
-            gsap.killTweensOf([card, ...lines, ...extras, ...tiles, ...stamps]);
+            const { allTargets } = getSlideElements(card);
+            gsap.killTweensOf([card, ...allTargets]);
 
             if (idx === activeItem) {
               if (isMobileLayout) {
                 card.style.top = `${mobileItemTops.get(idx) ?? 0}px`;
+                card.style.bottom = "4px";
               }
               gsap.set(card, {
                 autoAlpha: 1,
@@ -1379,15 +1165,8 @@ export function CompaniesChapters() {
                 visibility: "visible",
                 pointerEvents: "auto",
               });
-              if (lines.length) gsap.set(lines, { yPercent: 0 });
-              if (extras.length) gsap.set(extras, { y: 0, autoAlpha: 1 });
-              if (tiles.length) gsap.set(tiles, { y: 0, autoAlpha: 1 });
-              if (stamps.length) {
-                gsap.set(stamps, {
-                  clipPath: "inset(0% 0% 0% 0%)",
-                  autoAlpha: 1,
-                  force3D: true,
-                });
+              if (allTargets.length) {
+                gsap.set(allTargets, { y: 0, opacity: 1 });
               }
             } else {
               gsap.set(card, {
@@ -1396,23 +1175,8 @@ export function CompaniesChapters() {
                 visibility: "hidden",
                 pointerEvents: "none",
               });
-              if (lines.length) gsap.set(lines, { yPercent: 115 });
-              if (extras.length) gsap.set(extras, { y: 14, autoAlpha: 0 });
-              if (tiles.length) gsap.set(tiles, { y: 18, autoAlpha: 0 });
-              if (stamps.length) {
-                stamps.forEach((stEl, sIdx) => {
-                  const startDrift = isMobileLayout
-                    ? 0
-                    : sIdx === 0
-                      ? -CONFIG.chapterItem.stampDriftA * 0.5
-                      : -CONFIG.chapterItem.stampDriftB * 0.5;
-                  gsap.set(stEl, {
-                    clipPath: "inset(100% 0% 0% 0%)",
-                    y: startDrift,
-                    autoAlpha: 0,
-                    force3D: true,
-                  });
-                });
+              if (allTargets.length) {
+                gsap.set(allTargets, { y: 14, opacity: 0 });
               }
             }
           });
@@ -1430,11 +1194,9 @@ export function CompaniesChapters() {
 
         // Track current active states for time-based transitions (reverse-safe)
         let currChapterIdx = -1;
-        let currEraBgIdx = 0;
+        let currEraThemeKey: EraThemeKey = getThemeForItem(items[0]);
         let currItemIdx = -1;
-        let inBreak = false;
         let introSettled = false;
-        let eraVarTimer: number | null = null;
 
         // Unified single-source-of-truth milestone switcher (drives year digits + header + content + era wash + rail in ONE shared timeline)
         const activateMilestone = (targetIdx: number, reverse = false) => {
@@ -1511,26 +1273,8 @@ export function CompaniesChapters() {
                 `[data-era-year-item="${idx}"]`
               );
               if (strayCard) {
-                const strayLines = itemLinesMap.get(idx) ?? [];
-                const strayExtras = gsap.utils.toArray<HTMLElement>(
-                  ".eitem-extra",
-                  strayCard
-                );
-                const strayTiles = gsap.utils.toArray<HTMLElement>(
-                  ".eco-logo-tile",
-                  strayCard
-                );
-                const strayStamps = gsap.utils.toArray<HTMLElement>(
-                  ".era-stamp",
-                  strayCard
-                );
-                gsap.killTweensOf([
-                  strayCard,
-                  ...strayLines,
-                  ...strayExtras,
-                  ...strayTiles,
-                  ...strayStamps,
-                ]);
+                const { allTargets } = getSlideElements(strayCard);
+                gsap.killTweensOf([strayCard, ...allTargets]);
                 gsap.set(strayCard, {
                   autoAlpha: 0,
                   opacity: 0,
@@ -1541,81 +1285,18 @@ export function CompaniesChapters() {
             }
           });
 
-          const targetBandIdx = targetIdx >= 0 ? (itemBgBandIdx[targetIdx] ?? 0) : 0;
           const targetThemeKey = getThemeForItem(activeItem);
 
-          // Sync era background, marquee, and footprint trail directly from this same milestone
-          transitionEraWash(targetBandIdx, targetThemeKey);
-          if (marqueeEl) {
-            const showMarquee = newChIdx === 2 && !inBreak;
-            gsap.to(marqueeEl, {
-              autoAlpha: showMarquee ? 1 : 0,
-              duration: 0.35,
-              ease: "power2.out",
-              overwrite: "auto",
-            });
-          }
+          // Cross-fade background & text/accent CSS variables only when era changes
+          transitionEraWash(targetThemeKey);
           if (mobileFooterFadeRef.current && isMobileLayout) {
             const showFooterFade =
-              targetIdx >= 0 && newChIdx === chapters.length - 1 && !inBreak;
+              targetIdx >= 0 && newChIdx === chapters.length - 1;
             gsap.to(mobileFooterFadeRef.current, {
               autoAlpha: showFooterFade ? 1 : 0,
               duration: 0.35,
               ease: "power2.out",
               overwrite: "auto",
-            });
-          }
-          if (footprintEl) {
-            const showFootprint = targetIdx >= 0 && targetEra >= 1;
-            gsap.to(footprintEl, {
-              autoAlpha: showFootprint ? 1 : 0,
-              duration: 0.3,
-              overwrite: "auto",
-            });
-          }
-          if (targetYear !== lastFootprintYear) {
-            lastFootprintYear = targetYear;
-            setActiveFootprintYear(targetYear);
-            const fpStates = siteContent.footprint;
-            const reachedCount = fpStates.filter(
-              (st) => st.year <= targetYear
-            ).length;
-            const frac =
-              fpStates.length > 1
-                ? Math.max(0, (reachedCount - 1) / (fpStates.length - 1))
-                : 0;
-            if (footprintFillRef.current) {
-              gsap.to(footprintFillRef.current, {
-                scaleX: frac,
-                duration: 0.35,
-                ease: "power2.out",
-                overwrite: "auto",
-              });
-            }
-            fpStates.forEach((st, idx) => {
-              if (
-                targetYear >= st.year &&
-                !pulsedStatesRef.current.has(idx) &&
-                footprintEl
-              ) {
-                pulsedStatesRef.current.add(idx);
-                const dot = footprintEl.querySelector<HTMLElement>(
-                  `[data-fp-dot="${idx}"]`
-                );
-                if (dot) {
-                  gsap.fromTo(
-                    dot,
-                    { scale: 1 },
-                    {
-                      scale: 1.45,
-                      duration: 0.25,
-                      yoyo: true,
-                      repeat: 1,
-                      ease: "power2.out",
-                    }
-                  );
-                }
-              }
             });
           }
 
@@ -1806,78 +1487,10 @@ export function CompaniesChapters() {
               `[data-era-year-item="${oldIdx}"]`
             );
             if (oldCard) {
-              const oldLines = itemLinesMap.get(oldIdx) ?? [];
-              const oldExtras = gsap.utils.toArray<HTMLElement>(
-                ".eitem-extra",
-                oldCard
-              );
-              const oldTiles = gsap.utils.toArray<HTMLElement>(
-                ".eco-logo-tile",
-                oldCard
-              );
-              const oldStamps = gsap.utils.toArray<HTMLElement>(
-                ".era-stamp",
-                oldCard
-              );
-              gsap.killTweensOf([
-                oldCard,
-                ...oldLines,
-                ...oldExtras,
-                ...oldTiles,
-                ...oldStamps,
-              ]);
+              const { allTargets: oldTargets } = getSlideElements(oldCard);
+              gsap.killTweensOf([oldCard, ...oldTargets]);
 
               if (reduceMotionNow) {
-                sharedTl.set(oldCard, { autoAlpha: 0 }, 0);
-              } else {
-                if (oldLines.length) {
-                  sharedTl.to(
-                    oldLines,
-                    {
-                      yPercent: reverse ? 115 : -115,
-                      duration: 0.2,
-                      stagger: 0.02,
-                      ease: "power2.in",
-                    },
-                    0
-                  );
-                }
-                if (oldExtras.length) {
-                  sharedTl.to(
-                    oldExtras,
-                    {
-                      y: reverse ? 12 : -12,
-                      autoAlpha: 0,
-                      duration: 0.18,
-                      ease: "power2.in",
-                    },
-                    0
-                  );
-                }
-                if (oldTiles.length) {
-                  sharedTl.to(
-                    oldTiles,
-                    {
-                      y: 14,
-                      autoAlpha: 0,
-                      duration: 0.18,
-                      ease: "power2.in",
-                    },
-                    0
-                  );
-                }
-                if (oldStamps.length) {
-                  sharedTl.to(
-                    oldStamps,
-                    {
-                      clipPath: "inset(0% 0% 100% 0%)",
-                      autoAlpha: 0,
-                      duration: 0.18,
-                      ease: "power2.in",
-                    },
-                    0
-                  );
-                }
                 sharedTl
                   .to(oldCard, { autoAlpha: 0, duration: 0.2 }, 0)
                   .set(
@@ -1885,11 +1498,31 @@ export function CompaniesChapters() {
                     { visibility: "hidden", pointerEvents: "none" },
                     0.2
                   );
+              } else {
+                if (oldTargets.length) {
+                  sharedTl.to(
+                    oldTargets,
+                    {
+                      y: reverse ? 10 : -10,
+                      opacity: 0,
+                      duration: 0.18,
+                      ease: "power2.in",
+                    },
+                    0
+                  );
+                }
+                sharedTl
+                  .to(oldCard, { autoAlpha: 0, duration: 0.18 }, 0)
+                  .set(
+                    oldCard,
+                    { visibility: "hidden", pointerEvents: "none" },
+                    0.18
+                  );
               }
             }
           }
 
-          // 3. Incoming card enter in the SAME shared timeline
+          // 3. Incoming card enter: headline -> tagline -> proof -> points (95ms stagger) -> footer last
           if (targetIdx >= 0) {
             const newCard = rightItems.querySelector<HTMLElement>(
               `[data-era-year-item="${targetIdx}"]`
@@ -1897,27 +1530,17 @@ export function CompaniesChapters() {
             if (newCard) {
               if (isMobileLayout) {
                 newCard.style.top = `${mobileItemTops.get(targetIdx) ?? 0}px`;
+                newCard.style.bottom = "4px";
               }
-              const newLines = itemLinesMap.get(targetIdx) ?? [];
-              const newExtras = gsap.utils.toArray<HTMLElement>(
-                ".eitem-extra",
-                newCard
-              );
-              const newTiles = gsap.utils.toArray<HTMLElement>(
-                ".eco-logo-tile",
-                newCard
-              );
-              const newStamps = gsap.utils.toArray<HTMLElement>(
-                ".era-stamp",
-                newCard
-              );
-              gsap.killTweensOf([
-                newCard,
-                ...newLines,
-                ...newExtras,
-                ...newTiles,
-                ...newStamps,
-              ]);
+              const {
+                headerEls,
+                taglineEl,
+                proofEl,
+                pointEls,
+                footerEl,
+                allTargets,
+              } = getSlideElements(newCard);
+              gsap.killTweensOf([newCard, ...allTargets]);
 
               sharedTl.set(
                 newCard,
@@ -1929,112 +1552,84 @@ export function CompaniesChapters() {
                 },
                 0
               );
-              if (reduceMotionNow) {
-                if (newLines.length) sharedTl.set(newLines, { yPercent: 0 }, 0);
-                if (newExtras.length)
-                  sharedTl.set(newExtras, { y: 0, autoAlpha: 1 }, 0);
-                if (newTiles.length)
-                  sharedTl.set(newTiles, { y: 0, autoAlpha: 1 }, 0);
-                if (newStamps.length)
-                  sharedTl.set(
-                    newStamps,
-                    { clipPath: "inset(0% 0% 0% 0%)", autoAlpha: 1 },
-                    0
-                  );
-              } else {
-                if (newLines.length) {
-                  sharedTl.fromTo(
-                    newLines,
-                    { yPercent: reverse ? -115 : 115 },
-                    {
-                      yPercent: 0,
-                      duration: CONFIG.timing.itemSwapSec,
-                      stagger: 0.03,
-                      ease: "power3.out",
-                    },
-                    0.06
-                  );
-                }
-                if (newExtras.length) {
-                  sharedTl.fromTo(
-                    newExtras,
-                    { y: reverse ? -12 : 12, autoAlpha: 0 },
-                    {
-                      y: 0,
-                      autoAlpha: 1,
-                      duration: CONFIG.timing.itemSwapSec * 0.9,
-                      stagger: 0.035,
-                      ease: "power3.out",
-                    },
-                    0.09
-                  );
-                }
-                if (newTiles.length) {
-                  sharedTl.fromTo(
-                    newTiles,
-                    { y: 18, autoAlpha: 0 },
-                    {
-                      y: 0,
-                      autoAlpha: 1,
-                      duration: 0.36,
-                      stagger: 0.04,
-                      ease: "power3.out",
-                    },
-                    0.1
-                  );
-                }
-                if (newStamps.length) {
-                  sharedTl.fromTo(
-                    newStamps,
-                    isMobileLayout
-                      ? { clipPath: "inset(100% 0% 0% 0%)", y: 8, autoAlpha: 0 }
-                      : { clipPath: "inset(100% 0% 0% 0%)", autoAlpha: 0 },
-                    isMobileLayout
-                      ? {
-                        clipPath: "inset(0% 0% 0% 0%)",
-                        y: 0,
-                        autoAlpha: 1,
-                        duration: 0.42,
-                        stagger: 0.06,
-                        ease: "power3.out",
-                      }
-                      : {
-                        clipPath: "inset(0% 0% 0% 0%)",
-                        autoAlpha: 1,
-                        duration: 0.42,
-                        stagger: 0.06,
-                        ease: "power3.out",
-                      },
-                    0.08
-                  );
-                }
-              }
 
-              if (!countedItemsRef.current.has(targetIdx)) {
-                countedItemsRef.current.add(targetIdx);
-                const statNums = gsap.utils.toArray<HTMLElement>(
-                  "[data-stat-count]",
-                  newCard
-                );
-                statNums.forEach((statEl) => {
-                  const rawVal = statEl.dataset.statCount ?? "";
-                  const parsed = parseNumericStat(rawVal);
-                  if (!parsed) return;
-                  const proxy = { v: 0 };
-                  gsap.to(proxy, {
-                    v: parsed.target,
-                    duration: CONFIG.timing.statCountSec,
+              const dur = CONFIG.timing.itemSwapSec;
+              const startOffset = 0.04;
+              const enterY = reduceMotionNow ? 0 : reverse ? -14 : 14;
+              const step = 0.095;
+
+              if (headerEls.length) {
+                sharedTl.fromTo(
+                  headerEls,
+                  { y: enterY, opacity: 0 },
+                  {
+                    y: 0,
+                    opacity: 1,
+                    duration: dur,
                     ease: "power2.out",
-                    delay: 0.1,
-                    onUpdate: () => {
-                      statEl.textContent = formatStatCount(
-                        proxy.v,
-                        parsed.useCommas,
-                        parsed.suffix
-                      );
-                    },
-                  });
-                });
+                    force3D: !reduceMotionNow,
+                  },
+                  startOffset
+                );
+              }
+              if (taglineEl) {
+                sharedTl.fromTo(
+                  taglineEl,
+                  { y: enterY, opacity: 0 },
+                  {
+                    y: 0,
+                    opacity: 1,
+                    duration: dur,
+                    ease: "power2.out",
+                    force3D: !reduceMotionNow,
+                  },
+                  startOffset + step
+                );
+              }
+              if (proofEl) {
+                sharedTl.fromTo(
+                  proofEl,
+                  { y: enterY, opacity: 0 },
+                  {
+                    y: 0,
+                    opacity: 1,
+                    duration: dur,
+                    ease: "power2.out",
+                    force3D: !reduceMotionNow,
+                  },
+                  startOffset + step * 2
+                );
+              }
+              if (pointEls.length) {
+                sharedTl.fromTo(
+                  pointEls,
+                  { y: enterY, opacity: 0 },
+                  {
+                    y: 0,
+                    opacity: 1,
+                    duration: dur,
+                    stagger: step,
+                    ease: "power2.out",
+                    force3D: !reduceMotionNow,
+                  },
+                  startOffset + step * 3
+                );
+              }
+              if (footerEl) {
+                const footerAt =
+                  startOffset + step * (3 + Math.max(1, pointEls.length));
+                sharedTl.fromTo(
+                  footerEl,
+                  { y: enterY, opacity: 0 },
+                  {
+                    y: 0,
+                    opacity: 1,
+                    duration: dur,
+                    ease: "power2.out",
+                    force3D: !reduceMotionNow,
+                  },
+                  footerAt
+                );
               }
             }
           }
@@ -2042,191 +1637,10 @@ export function CompaniesChapters() {
           assertVisibleOdometerYear(targetYear);
         };
 
-        const transitionEraWash = (targetBandIdx: number, targetThemeKey: EraThemeKey) => {
-          if (targetBandIdx === currEraBgIdx) return;
-          const prevIdx = currEraBgIdx;
-          const isForward = targetBandIdx > prevIdx;
-          currEraBgIdx = targetBandIdx;
-
-          if (eraVarTimer !== null) {
-            window.clearTimeout(eraVarTimer);
-          }
-          const dur = isForward
-            ? CONFIG.timing.wipeDurationSec
-            : CONFIG.timing.wipeReverseSec;
-
-          // Switch text/outline/accent CSS variables right at 50% of the wipe
-          eraVarTimer = window.setTimeout(
-            () => applyEraCssVars(targetThemeKey),
-            dur * 500
-          );
-
-          eraBgLayers.forEach((layer, idx) => {
-            if (!layer) return;
-            gsap.killTweensOf(layer);
-            if (idx === 0) return;
-
-            if (idx <= targetBandIdx) {
-              if (isForward && idx === targetBandIdx) {
-                if (idx === 1) {
-                  // Circle flood with "2014" ring
-                  if (ring2014) {
-                    gsap.fromTo(
-                      ring2014,
-                      { autoAlpha: 0, scale: 0.65, y: 36 },
-                      {
-                        autoAlpha: 1,
-                        scale: 1,
-                        y: 0,
-                        duration: 0.25,
-                        ease: "power2.out",
-                        overwrite: "auto",
-                      }
-                    );
-                    gsap.to(ring2014, {
-                      autoAlpha: 0,
-                      duration: 0.2,
-                      delay: 0.65,
-                    });
-                  }
-                  gsap.set(layer, { autoAlpha: 1 });
-                  gsap.fromTo(
-                    layer,
-                    { clipPath: "circle(0% at 50% 55%)" },
-                    {
-                      clipPath: "circle(150% at 50% 55%)",
-                      duration: dur,
-                      ease: "power2.inOut",
-                      overwrite: "auto",
-                    }
-                  );
-                } else {
-                  // Wave-edge wipe rising from bottom
-                  gsap.set(layer, { autoAlpha: 1 });
-                  gsap.fromTo(
-                    layer,
-                    { yPercent: 100 },
-                    {
-                      yPercent: 0,
-                      duration: dur,
-                      ease: "power3.inOut",
-                      overwrite: "auto",
-                    }
-                  );
-                }
-              } else {
-                if (idx === 1) {
-                  gsap.set(layer, {
-                    autoAlpha: 1,
-                    clipPath: "circle(150% at 50% 55%)",
-                  });
-                } else {
-                  gsap.set(layer, { autoAlpha: 1, yPercent: 0 });
-                }
-              }
-            } else {
-              if (!isForward && idx === prevIdx) {
-                if (idx === 1) {
-                  gsap.to(layer, {
-                    clipPath: "circle(0% at 50% 55%)",
-                    duration: dur,
-                    ease: "power2.inOut",
-                    overwrite: "auto",
-                    onComplete: () => {
-                      gsap.set(layer, { autoAlpha: 0 });
-                    },
-                  });
-                } else {
-                  gsap.to(layer, {
-                    yPercent: 100,
-                    duration: dur,
-                    ease: "power3.inOut",
-                    overwrite: "auto",
-                    onComplete: () => {
-                      gsap.set(layer, { autoAlpha: 0 });
-                    },
-                  });
-                }
-              } else {
-                if (idx === 1) {
-                  gsap.set(layer, {
-                    autoAlpha: 0,
-                    clipPath: "circle(0% at 50% 55%)",
-                  });
-                } else {
-                  gsap.set(layer, { autoAlpha: 0, yPercent: 100 });
-                }
-              }
-            }
-          });
-        };
-
-        const setBreakVisible = (show: boolean, exitUp: boolean) => {
-          if (!breakEl) return;
-          if (show === inBreak) return;
-          inBreak = show;
-
-          if (show) {
-            gsap.set(breakEl, { autoAlpha: 1, yPercent: 0 });
-            gsap.fromTo(
-              breakEl,
-              { clipPath: "inset(100% 0% 0% 0%)" },
-              {
-                clipPath: "inset(0% 0% 0% 0%)",
-                duration: 0.85,
-                ease: "power3.out",
-                overwrite: "auto",
-              }
-            );
-            if (breakImgEl) {
-              gsap.fromTo(
-                breakImgEl,
-                { scale: 1.15 },
-                {
-                  scale: 1.0,
-                  duration: 0.95,
-                  ease: "power3.out",
-                  overwrite: "auto",
-                }
-              );
-            }
-            if (marqueeEl) {
-              gsap.to(marqueeEl, { autoAlpha: 0, duration: 0.25 });
-            }
-          } else {
-            if (exitUp) {
-              gsap.to(breakEl, {
-                yPercent: -100,
-                duration: CONFIG.timing.wipeDurationSec,
-                ease: "power3.inOut",
-                overwrite: "auto",
-                onComplete: () => {
-                  gsap.set(breakEl, {
-                    autoAlpha: 0,
-                    yPercent: 0,
-                    clipPath: "inset(100% 0% 0% 0%)",
-                  });
-                },
-              });
-            } else {
-              gsap.to(breakEl, {
-                clipPath: "inset(100% 0% 0% 0%)",
-                duration: CONFIG.timing.wipeReverseSec,
-                ease: "power2.inOut",
-                overwrite: "auto",
-                onComplete: () => {
-                  gsap.set(breakEl, { autoAlpha: 0 });
-                },
-              });
-              if (marqueeEl && currChapterIdx === 2) {
-                gsap.to(marqueeEl, {
-                  autoAlpha: 1,
-                  duration: 0.35,
-                  delay: 0.25,
-                });
-              }
-            }
-          }
+        const transitionEraWash = (targetThemeKey: EraThemeKey) => {
+          if (targetThemeKey === currEraThemeKey) return;
+          currEraThemeKey = targetThemeKey;
+          applyEraCssVars(targetThemeKey);
         };
 
         // Build single scrubbed master timeline (<= 5 screens)
@@ -2276,9 +1690,9 @@ export function CompaniesChapters() {
         }
 
         // Subtle scrubbed contour parallax across the pinned sequence
-        if (topoLayers.length) {
+        if (topoLayer) {
           tl.fromTo(
-            topoLayers,
+            topoLayer,
             { yPercent: 0 },
             { yPercent: -14, duration: 1.0, ease: "none", force3D: true },
             0
@@ -2291,7 +1705,7 @@ export function CompaniesChapters() {
         const maxRailTicks = Math.max(1, railTicks.length - 1);
         let prevScheduledTickIdx = 0;
 
-        segments.forEach((seg, segIdx) => {
+        segments.forEach((seg) => {
           const startP = seg.startVh / totalVh;
           const endP = seg.endVh / totalVh;
           const durP = Math.max(0.001, endP - startP);
@@ -2316,36 +1730,6 @@ export function CompaniesChapters() {
                 },
                 startP
               );
-            }
-
-            // Stamp continuous scrubbed vertical drift across this milestone's window (desktop only)
-            const itemCard = rightItems.querySelector<HTMLElement>(
-              `[data-era-year-item="${seg.itemIdx}"]`
-            );
-            if (itemCard && !isMobileLayout) {
-              const stampEls = gsap.utils.toArray<HTMLElement>(
-                ".era-stamp",
-                itemCard
-              );
-              const nextSeg = segments[segIdx + 1];
-              const driftSpanEnd = nextSeg ? nextSeg.endVh / totalVh : 1.0;
-              stampEls.forEach((stEl, stIdx) => {
-                const endDrift =
-                  stIdx === 0
-                    ? CONFIG.chapterItem.stampDriftA * 0.5
-                    : CONFIG.chapterItem.stampDriftB * 0.5;
-                tl.to(
-                  stEl,
-                  {
-                    y: endDrift,
-                    duration: Math.max(0.02, driftSpanEnd - startP),
-                    ease: "none",
-                    immediateRender: false,
-                    force3D: true,
-                  },
-                  startP
-                );
-              });
             }
 
             newLabelProgressMap.set(seg.itemIdx, settleP);
@@ -2377,7 +1761,6 @@ export function CompaniesChapters() {
           }
         };
 
-        let lastFootprintYear = firstYearNum;
         let desiredMilestoneIdx = -1;
         let stepTimer: number | null = null;
 
@@ -2419,16 +1802,13 @@ export function CompaniesChapters() {
               desiredMilestoneIdx = -1;
               clearStepTimer();
               activateMilestone(-1, true);
-              if (inBreak) {
-                setBreakVisible(false, false);
-              }
               return;
             }
             setColWrapsOverflow("visible");
           }
           if (!showStory) return;
 
-          // 2. Compute active milestone & break overlay from the SAME scroll position
+          // 2. Compute active milestone from scroll position
           let activeSeg = segments[0];
           for (let i = segments.length - 1; i >= 0; i--) {
             const s = segments[i];
@@ -2436,22 +1816,6 @@ export function CompaniesChapters() {
               activeSeg = s;
               break;
             }
-          }
-
-          if (activeSeg.type === "break") {
-            desiredMilestoneIdx = activeSeg.itemIdx;
-            if (currItemIdx !== activeSeg.itemIdx) {
-              clearStepTimer();
-              activateMilestone(
-                activeSeg.itemIdx,
-                activeSeg.itemIdx < currItemIdx
-              );
-            }
-            setBreakVisible(true, false);
-            return;
-          }
-          if (inBreak) {
-            setBreakVisible(false, activeSeg.chapterIdx >= 3);
           }
 
           if (activeSeg.itemIdx !== desiredMilestoneIdx) {
@@ -2524,14 +1888,12 @@ export function CompaniesChapters() {
             activeMilestoneTl = null;
           }
           if (refreshTimer !== null) window.clearTimeout(refreshTimer);
-          if (eraVarTimer !== null) window.clearTimeout(eraVarTimer);
           window.removeEventListener("load", scheduleRefresh);
           ScrollTrigger.removeEventListener("refreshInit", onRefreshInit);
           ScrollTrigger.removeEventListener("refresh", onRefresh);
           pinStRef.current = null;
           entranceTl.kill();
 
-          // Revert split line DOM & inline layout overrides cleanly
           if (mobileYearReserveRef.current) {
             mobileYearReserveRef.current.style.height = "";
           }
@@ -2549,12 +1911,16 @@ export function CompaniesChapters() {
             .querySelectorAll<HTMLElement>("[data-era-year-item]")
             .forEach((card) => {
               card.style.top = "";
+              card.style.bottom = "";
               card.style.transform = "";
               card.style.transformOrigin = "";
             });
           rightItems
-            .querySelectorAll<HTMLElement>(".eitem-points-list")
+            .querySelectorAll<HTMLElement>(
+              ".eitem-content, .eitem-headline, .eitem-tagline, .eitem-points-list"
+            )
             .forEach((el) => {
+              el.style.gap = "";
               el.style.fontSize = "";
             });
           yearDigits.style.fontSize = "";
@@ -2568,14 +1934,6 @@ export function CompaniesChapters() {
           enterDigits.forEach((ent) => {
             ent.style.height = "";
           });
-          rightItems
-            .querySelectorAll<HTMLElement>(".eitem-headline, .eitem-body")
-            .forEach((el) => {
-              if (el.dataset.rawText !== undefined) {
-                el.textContent = el.dataset.rawText;
-              }
-            });
-          itemLinesMap.clear();
         };
       };
 
@@ -2596,14 +1954,12 @@ export function CompaniesChapters() {
       });
     };
   }, [
-    bgBands,
     chapters,
     firstYearNum,
     firstYearStr,
     fontsLoaded,
     getChapterForItem,
     getThemeForItem,
-    itemBgBandIdx,
     itemToRailTickIdx,
     items,
     railTicks,
@@ -2677,87 +2033,81 @@ export function CompaniesChapters() {
                 </div>
                 <div className="space-y-8">
                   {chItems.map((it, itIdx) => {
-                    const comp = resolveTimelineCompany(
-                      it.companyKey,
-                      companiesMap
-                    );
+                    const globalIdx = items.indexOf(it);
+                    const milestoneNum =
+                      globalIdx >= 0 ? milestoneNumberByItem[globalIdx] : null;
+                    const displayYear = it.label ?? it.year;
+                    const eyebrowText =
+                      milestoneNum !== null
+                        ? `${displayYear} · ${it.chapter} · Milestone ${milestoneNum} of ${milestoneTotal}`
+                        : `${it.eraLabel ?? it.headline} · ${it.chapter}`;
+                    const footerCompanies = resolveSlideLogos(it, companiesMap);
+                    const footerLinks = footerCompanies.filter((c) => Boolean(c.url));
                     const itemPal = getResolvedEraPalette(
                       getThemeForItem(it),
                       CONFIG.ERA_WASH_MODE
                     );
                     return (
                       <div
-                        key={`${it.year}-${itIdx}`}
-                        className="grid grid-cols-12 gap-8 rounded-2xl p-6"
+                        key={`${it.year}-${it.type}-${itIdx}`}
+                        className="flex flex-col gap-6 rounded-2xl p-6 sm:p-8"
                         style={{
                           backgroundColor: itemPal.bgCss,
                           color: itemPal.textCss,
                         }}
                       >
-                        <div className="col-span-4">
-                          <p
-                            className="text-7xl font-extrabold tracking-[-0.02em] leading-none"
-                            style={{ fontFamily: EDITORIAL_DISPLAY_FONT }}
-                          >
-                            <span
-                              style={{
-                                WebkitTextStroke: `2.5px ${itemPal.outlineCss}`,
-                                color: "transparent",
-                              }}
+                        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+                          <div className="lg:col-span-4">
+                            <p
+                              className="text-6xl sm:text-7xl font-extrabold tracking-[-0.02em] leading-none"
+                              style={{ fontFamily: EDITORIAL_DISPLAY_FONT }}
                             >
-                              {it.year.slice(0, 2)}
-                            </span>
-                            <span style={{ color: itemPal.accentCss }}>
-                              {it.year.slice(2)}
-                            </span>
-                          </p>
-                        </div>
-                        <div className="col-span-8 space-y-3">
-                          <div className="flex flex-wrap items-center gap-3">
-                            {comp && (
                               <span
-                                className="inline-flex items-center gap-2 rounded-full px-3 py-1 shadow-sm"
                                 style={{
-                                  backgroundColor: itemPal.surfaceBgCss,
-                                  color: itemPal.surfaceTextCss,
+                                  WebkitTextStroke: `2.5px ${itemPal.outlineCss}`,
+                                  color: "transparent",
                                 }}
                               >
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img
-                                  src={comp.logo}
-                                  alt=""
-                                  aria-hidden="true"
-                                  className="block h-[28px] w-auto object-contain"
-                                />
-                                <span className="text-xs font-bold">
-                                  {comp.name}
-                                </span>
+                                {it.year.slice(0, 2)}
                               </span>
-                            )}
-                            <p
-                              className="font-serif italic text-xl"
-                              style={{ color: itemPal.accentTextCss }}
-                            >
-                              {getDisplayDateLabel(it)}
+                              <span style={{ color: itemPal.accentCss }}>
+                                {it.year.slice(2)}
+                              </span>
                             </p>
                           </div>
-                          <h4
-                            className="text-2xl font-extrabold uppercase"
-                            style={NO_HYPHEN_WRAP_STYLE}
-                          >
-                            {it.headline}
-                          </h4>
-                          {it.tagline && (
+                          <div className="lg:col-span-8 space-y-4">
                             <p
-                              className="font-serif italic text-xl"
+                              className="text-xs font-bold uppercase tracking-[0.16em]"
+                              style={{ color: itemPal.accentTextCss }}
+                            >
+                              {eyebrowText}
+                            </p>
+                            <h4
+                              className="text-2xl sm:text-3xl font-extrabold uppercase tracking-tight leading-[1.06]"
+                              style={NO_HYPHEN_WRAP_STYLE}
+                            >
+                              {it.headline}
+                            </h4>
+                            <p
+                              className="font-serif italic text-lg sm:text-xl leading-snug"
                               style={{ color: itemPal.accentTextCss }}
                             >
                               {it.tagline}
                             </p>
-                          )}
-                          {it.points && it.points.length > 0 ? (
-                            <ul className="space-y-1.5 text-[16px] leading-[1.5] max-w-[46ch]">
-                              {it.points.map((pt, pIdx) => (
+                            <div>
+                              <span
+                                className="inline-flex items-center rounded-full px-3 py-1 text-xs sm:text-sm font-semibold"
+                                style={{
+                                  border: `1px solid color-mix(in srgb, ${itemPal.accentCss} 55%, transparent)`,
+                                  backgroundColor: `color-mix(in srgb, ${itemPal.accentCss} 14%, transparent)`,
+                                  color: itemPal.accentTextCss,
+                                }}
+                              >
+                                {it.proof}
+                              </span>
+                            </div>
+                            <ul className="space-y-2 text-[15px] sm:text-[16px] leading-[1.5] max-w-[54ch]">
+                              {it.points.slice(0, 4).map((pt, pIdx) => (
                                 <li key={pIdx} className="flex items-start gap-2.5">
                                   <span
                                     aria-hidden="true"
@@ -2768,59 +2118,59 @@ export function CompaniesChapters() {
                                 </li>
                               ))}
                             </ul>
-                          ) : (
-                            <p
-                              className="text-[17px] leading-[1.6] max-w-[46ch]"
-                              style={NO_HYPHEN_WRAP_STYLE}
-                            >
-                              {it.body}
-                            </p>
-                          )}
-                          {it.showFirstVisitLink && comp?.url && (
-                            <div>
-                              <a
-                                href={comp.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-sm font-semibold underline underline-offset-4"
-                                style={{ color: itemPal.accentTextCss }}
-                              >
-                                <span>{siteContent.companiesSection.visitLabel}</span>
-                                <span aria-hidden="true">↗</span>
-                              </a>
-                            </div>
-                          )}
-                          {it.type === "ecosystem" && (
-                            <div className="grid grid-cols-2 gap-4 pt-2">
-                              {siteContent.companies.map((c) => (
-                                <a
-                                  key={c.id}
-                                  href={c.url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="rounded-xl p-4 flex items-center justify-between"
+                          </div>
+                        </div>
+
+                        {(footerCompanies.length > 0 || footerLinks.length > 0) && (
+                          <footer
+                            className="w-full pt-4 border-t flex flex-wrap items-center justify-between gap-3"
+                            style={{ borderColor: itemPal.dividerCss }}
+                          >
+                            <div className="flex flex-wrap items-center gap-2.5">
+                              {footerCompanies.map((comp) => (
+                                <div
+                                  key={comp.id}
+                                  className="inline-flex items-center rounded-lg px-2 py-1 shadow-sm"
                                   style={{
                                     backgroundColor: itemPal.surfaceBgCss,
-                                    color: itemPal.surfaceTextCss,
-                                    borderBottom: "none",
-                                    paddingBottom: "19px",
+                                    border: "1px solid rgba(11, 29, 58, 0.1)",
                                   }}
                                 >
-                                  <div className="relative h-9 w-[160px]">
-                                    <Image
-                                      src={c.logo}
-                                      alt={`${c.name} logo`}
-                                      fill
-                                      sizes="160px"
-                                      className="object-contain object-left"
-                                    />
-                                  </div>
-                                  <span>↗</span>
-                                </a>
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img
+                                    src={comp.logo}
+                                    alt={`${comp.name} logo`}
+                                    className="block h-[clamp(28px,4vw,44px)] w-auto max-w-[130px] object-contain"
+                                  />
+                                </div>
                               ))}
                             </div>
-                          )}
-                        </div>
+                            {footerLinks.length > 0 && (
+                              <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+                                {footerLinks.map((comp) => (
+                                  <a
+                                    key={comp.id}
+                                    href={comp.url}
+                                    target="_blank"
+                                    rel="noopener"
+                                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold shadow-sm whitespace-nowrap"
+                                    style={{
+                                      backgroundColor: itemPal.buttonBgCss,
+                                      color: itemPal.buttonTextCss,
+                                    }}
+                                  >
+                                    <span>
+                                      {footerLinks.length === 1
+                                        ? "Visit website"
+                                        : comp.buttonLabel}
+                                    </span>
+                                    <span aria-hidden="true">↗</span>
+                                  </a>
+                                ))}
+                              </div>
+                            )}
+                          </footer>
+                        )}
                       </div>
                     );
                   })}
@@ -2840,32 +2190,24 @@ export function CompaniesChapters() {
     getThemeForItem(items[0]),
     CONFIG.ERA_WASH_MODE
   );
-  const bandOnePalette = getResolvedEraPalette(
-    bgBands[1]?.theme ?? getThemeForItem(items[0]),
-    CONFIG.ERA_WASH_MODE
-  );
   const initialEraVars = getEraCssVars(initialPalette);
-  const railBottomInset = CONFIG.ENABLE_RAIL
-    ? CONFIG.rail.heightPx + CONFIG.rail.bottomGapPx
-    : 20;
-  const marqueeBadges = chapters[2]?.marqueeBadges ?? [];
 
   return (
     <div
       ref={sheetRef}
       id="companies-sheet"
-      className="relative z-20 w-full overflow-hidden mt-0 lg:-mt-[100svh] rounded-none lg:rounded-t-[32px] lg:shadow-[0_-24px_60px_-30px_rgba(11,31,58,0.35)]"
+      className="era-stage-fade relative z-20 w-full overflow-hidden mt-0 lg:-mt-[100svh] rounded-none lg:rounded-t-[32px] lg:shadow-[0_-24px_60px_-30px_rgba(11,31,58,0.35)]"
       style={{
-        backgroundColor: initialPalette.bgCss,
+        backgroundColor: "var(--era-bg)",
+        ...initialEraVars,
       }}
     >
       <div
         ref={stageRef}
         id="companies-chapters-stage"
-        className="relative w-full overflow-hidden h-[calc(100vh-var(--header-h,56px))] supports-[height:100dvh]:h-[calc(100dvh-var(--header-h,56px))] lg:supports-[height:100svh]:h-[calc(100svh-var(--header-h,56px))]"
+        className="era-stage-fade relative w-full overflow-hidden h-[calc(100vh-var(--header-h,56px))] supports-[height:100dvh]:h-[calc(100dvh-var(--header-h,56px))] lg:supports-[height:100svh]:h-[calc(100svh-var(--header-h,56px))]"
         style={{
-          backgroundColor: initialPalette.bg,
-          ...initialEraVars,
+          backgroundColor: "var(--era-bg)",
         }}
       >
         <div
@@ -2877,53 +2219,23 @@ export function CompaniesChapters() {
             {announcedYear}
           </div>
 
-          {/* Per-Era Full-Stage Background Wash Layers (change only when era changes) */}
-          {bgBands.map((band, idx) => {
-            const pal = getResolvedEraPalette(band.theme, CONFIG.ERA_WASH_MODE);
-            return (
-              <div
-                key={band.id}
-                data-era-wash={band.id}
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0"
-                style={{
-                  zIndex: 1 + idx,
-                  backgroundColor: pal.bgCss,
-                  opacity: idx === 0 ? 1 : 0,
-                }}
-              >
-                {idx >= 2 && <EraWaveTopSvg fill={pal.bgCss} />}
-                <div
-                  className="era-topo-layer absolute -left-[30vw] -top-[20vh] w-[160vw] h-[160vh] will-change-transform"
-                  style={{
-                    opacity: pal.isDeep ? 0.06 : 0.08,
-                    filter: pal.isDeep ? "invert(1)" : "none",
-                  }}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src="/assets/topo-far.svg"
-                    alt=""
-                    className="h-full w-full block select-none object-cover"
-                  />
-                </div>
-              </div>
-            );
-          })}
-
-          {/* Circle-flood ring for Era 0 -> Era 1 circular reveal transition */}
+          {/* Subtle Topographic Contour Layer (700ms ease-in-out opacity/filter cross-fade) */}
           <div
-            data-flood-ring-2014
             aria-hidden="true"
-            className="pointer-events-none absolute left-1/2 top-[55%] -translate-x-1/2 -translate-y-1/2 z-[15] flex items-center justify-center rounded-full shadow-lg will-change-transform"
+            className="era-topo-layer pointer-events-none absolute -left-[30vw] -top-[20vh] w-[160vw] h-[160vh] z-[1] will-change-transform"
             style={{
-              width: `${CONFIG.transition.floodCircleSizePx}px`,
-              height: `${CONFIG.transition.floodCircleSizePx}px`,
-              backgroundColor: bandOnePalette.bgCss,
-              border: `3px solid ${bandOnePalette.accentCss}`,
-              opacity: 0,
+              opacity: initialPalette.isDeep ? 0.06 : 0.08,
+              filter: initialPalette.isDeep ? "invert(1)" : "none",
+              transition: "opacity 700ms ease-in-out, filter 700ms ease-in-out",
             }}
-          />
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/assets/topo-far.svg"
+              alt=""
+              className="h-full w-full block select-none object-cover"
+            />
+          </div>
 
           {/* Opening Ring Pulse behind giant 2011 */}
           <div
@@ -3004,17 +2316,17 @@ export function CompaniesChapters() {
                     style={{ opacity: 0 }}
                   >
                     <div
-                      className="mb-2 h-[1.5px] w-14"
+                      className="era-color-fade mb-2 h-[1.5px] w-14"
                       style={{ backgroundColor: "var(--era-secondary)" }}
                     />
                     <p
-                      className="text-xs font-bold uppercase tracking-[0.2em]"
+                      className="era-color-fade text-xs font-bold uppercase tracking-[0.2em]"
                       style={{ color: "var(--era-accent-text)" }}
                     >
                       {ch.no} / 0{chapters.length} · {ch.label}
                     </p>
                     <h3
-                      className="era-chapter-title font-extrabold uppercase tracking-[-0.015em] leading-[0.88]"
+                      className="era-chapter-title era-color-fade font-extrabold uppercase tracking-[-0.015em] leading-[0.88]"
                       style={{
                         fontFamily: EDITORIAL_DISPLAY_FONT,
                         fontSize: CONFIG.chapterHeader.titleClamp,
@@ -3028,290 +2340,148 @@ export function CompaniesChapters() {
                 ))}
               </div>
 
-              {/* Active Year Copy Container (below chapter title, clear of bottom marquee/rail) */}
+              {/* Active Slide Copy + Pinned Footer Container (below chapter title, clear of bottom rail) */}
               <div
                 ref={rightItemsRef}
                 className="absolute inset-0 lg:inset-x-0 lg:bottom-3 z-20 pr-0 lg:pr-[1vw] overflow-visible"
               >
                 {items.map((item, idx) => {
                   const chIdx = getChapterForItem(item);
-                  const chPal = getResolvedEraPalette(
-                    getThemeForItem(item),
-                    CONFIG.ERA_WASH_MODE
-                  );
-                  const compInfo = resolveTimelineCompany(
-                    item.companyKey,
-                    companiesMap
-                  );
-                  const hasMarquee = chIdx === 2;
+                  const milestoneNum = milestoneNumberByItem[idx];
+                  const displayYear = item.label ?? item.year;
+                  const eyebrowText =
+                    milestoneNum !== null
+                      ? `${displayYear} · ${item.chapter} · Milestone ${milestoneNum} of ${milestoneTotal}`
+                      : `${item.eraLabel ?? item.headline} · ${item.chapter}`;
+                  const footerCompanies = resolveSlideLogos(item, companiesMap);
+                  const footerLinks = footerCompanies.filter((c) => Boolean(c.url));
 
                   return (
                     <article
                       key={`${item.year}-${item.type}-${idx}`}
                       data-era-year-item={idx}
                       data-era-ch-idx={chIdx}
-                      className="absolute inset-x-0 top-0"
-                      style={{
-                        opacity: 0,
-                        maxWidth: "46ch",
-                        paddingBottom: hasMarquee
-                          ? `${CONFIG.marquee.heightPx + 12}px`
-                          : "4px",
-                      }}
+                      className="absolute inset-0 flex flex-col justify-between overflow-hidden"
+                      style={{ opacity: 0 }}
                     >
-                      <div className="eitem-copy-box flex flex-col gap-[clamp(6px,1.2svh,12px)] lg:block lg:space-y-2.5">
-                        <div className="eitem-extra flex flex-wrap items-center gap-2">
-                          {compInfo && (
-                            <span
-                              className="inline-flex items-center gap-2 rounded-full px-2.5 py-0.5 shadow-sm border border-black/10"
-                              style={{
-                                backgroundColor: chPal.surfaceBgCss,
-                                color: chPal.surfaceTextCss,
-                              }}
-                            >
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img
-                                src={compInfo.logo}
-                                alt=""
-                                aria-hidden="true"
-                                className="block h-[28px] w-auto object-contain shrink-0"
-                              />
-                              <span className="text-[11px] sm:text-xs font-bold tracking-tight whitespace-nowrap pr-0.5">
-                                {compInfo.name}
-                              </span>
-                            </span>
-                          )}
-                          <span
-                            className="w-fit inline-block rounded-full px-2.5 py-0.5 font-serif italic text-[clamp(12px,1.7svh,15px)] lg:px-3 lg:py-1 lg:text-lg leading-none"
-                            style={{
-                              border: `1px solid color-mix(in srgb, ${chPal.accentCss} 45%, transparent)`,
-                              color: chPal.accentTextCss,
-                            }}
-                          >
-                            {getDisplayDateLabel(item)}
-                          </span>
-                        </div>
+                      <div className="eitem-content flex-1 min-h-0 flex flex-col justify-center gap-3 sm:gap-4 lg:gap-5 max-w-[54ch] py-1 lg:py-2">
+                        <p
+                          className="eitem-eyebrow era-color-fade text-[11px] sm:text-xs font-bold uppercase tracking-[0.16em]"
+                          style={{ color: "var(--era-accent-text)" }}
+                        >
+                          {eyebrowText}
+                        </p>
 
                         <h4
-                          className="eitem-headline font-extrabold uppercase tracking-tight leading-[1.02]"
+                          className="eitem-headline era-color-fade font-extrabold uppercase tracking-tight leading-[1.06]"
                           style={{
-                            fontSize: CONFIG.chapterItem.headlineClamp,
-                            color: chPal.textCss,
+                            fontSize: "clamp(1.3rem, 2.7vw, 2.35rem)",
+                            color: "var(--era-text)",
                             ...NO_HYPHEN_WRAP_STYLE,
                           }}
                         >
                           {item.headline}
                         </h4>
 
-                        {item.tagline && (
-                          <p
-                            className="eitem-extra font-serif italic text-[clamp(14px,2svh,17px)] lg:text-lg leading-snug"
-                            style={{ color: chPal.accentTextCss }}
-                          >
-                            {item.tagline}
-                          </p>
-                        )}
+                        <p
+                          className="eitem-tagline era-color-fade font-serif italic leading-snug"
+                          style={{
+                            fontSize: "clamp(0.95rem, 1.35vw, 1.25rem)",
+                            color: "var(--era-accent-text)",
+                          }}
+                        >
+                          {item.tagline}
+                        </p>
 
-                        {item.points && item.points.length > 0 ? (
-                          <ul
-                            className="eitem-points-list space-y-1 leading-[1.42] lg:leading-[1.52]"
+                        <div className="eitem-proof">
+                          <span
+                            className="era-color-fade inline-flex items-center rounded-full px-3 py-1 text-xs sm:text-[13px] font-semibold tracking-wide"
                             style={{
-                              fontSize: `${CONFIG.chapterItem.bodyPx}px`,
-                              color: chPal.textCss,
-                              borderLeft:
-                                chIdx === 1 || chIdx === 4
-                                  ? `2px solid ${chPal.accentCss}`
-                                  : undefined,
-                              paddingLeft:
-                                chIdx === 1 || chIdx === 4 ? "1rem" : undefined,
-                              ...NO_HYPHEN_WRAP_STYLE,
+                              border:
+                                "1px solid color-mix(in srgb, var(--era-accent) 55%, transparent)",
+                              backgroundColor:
+                                "color-mix(in srgb, var(--era-accent) 14%, transparent)",
+                              color: "var(--era-accent-text)",
                             }}
                           >
-                            {item.points.map((pt, pIdx) => (
-                              <li
-                                key={pIdx}
-                                className="eitem-extra flex items-start gap-2"
-                              >
-                                <span
-                                  aria-hidden="true"
-                                  className="mt-[0.48em] h-1.5 w-1.5 rounded-full shrink-0"
-                                  style={{ backgroundColor: chPal.accentCss }}
-                                />
-                                <span>{pt}</span>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <p
-                            className="eitem-body leading-[1.45] lg:leading-[1.6]"
-                            style={{
-                              fontSize: `${CONFIG.chapterItem.bodyPx}px`,
-                              color: chPal.textCss,
-                              borderLeft:
-                                chIdx === 1 || chIdx === 4
-                                  ? `2px solid ${chPal.accentCss}`
-                                  : undefined,
-                              paddingLeft:
-                                chIdx === 1 || chIdx === 4 ? "1rem" : undefined,
-                              ...NO_HYPHEN_WRAP_STYLE,
-                            }}
-                          >
-                            {item.body}
-                          </p>
-                        )}
+                            {item.proof}
+                          </span>
+                        </div>
 
-                        {item.showFirstVisitLink && compInfo?.url && (
-                          <div className="eitem-extra pt-0.5">
-                            <a
-                              href={compInfo.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1 text-xs sm:text-sm font-semibold underline underline-offset-4 transition-opacity duration-200 hover:opacity-80"
-                              style={{ color: chPal.accentTextCss }}
+                        <ul
+                          className="eitem-points-list era-color-fade space-y-1.5 sm:space-y-2 leading-[1.48]"
+                          style={{
+                            fontSize: "clamp(0.84rem, 1.08vw, 1.02rem)",
+                            color: "var(--era-text)",
+                            ...NO_HYPHEN_WRAP_STYLE,
+                          }}
+                        >
+                          {item.points.slice(0, 4).map((pt, pIdx) => (
+                            <li
+                              key={pIdx}
+                              className="eitem-point flex items-start gap-2.5"
                             >
-                              <span>{siteContent.companiesSection.visitLabel}</span>
-                              <span aria-hidden="true">↗</span>
-                            </a>
-                          </div>
-                        )}
+                              <span
+                                aria-hidden="true"
+                                className="era-color-fade mt-[0.48em] h-1.5 w-1.5 rounded-full shrink-0"
+                                style={{ backgroundColor: "var(--era-accent)" }}
+                              />
+                              <span>{pt}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
 
-                        {item.stats && item.stats.length > 0 && (
-                          <div
-                            className={
-                              item.stats.length >= 3
-                                ? "eitem-extra grid grid-cols-3 items-start gap-2 pt-1.5 lg:flex lg:flex-wrap lg:items-baseline lg:gap-x-7 lg:gap-y-2 lg:pt-2"
-                                : "eitem-extra flex flex-wrap items-baseline gap-x-7 gap-y-2 pt-1.5 lg:pt-2"
-                            }
-                            style={{
-                              borderTop:
-                                chIdx === 3 || chIdx === 0 || chIdx === 2
-                                  ? `1px solid ${chPal.dividerCss}`
-                                  : undefined,
-                            }}
-                          >
-                            {item.stats.map((st, sIdx) => (
-                              <div key={sIdx} className="min-w-0">
-                                <p
-                                  data-stat-count={st.value}
-                                  className="font-extrabold tracking-[-0.01em] leading-none text-[clamp(1.2rem,2.9svh,1.65rem)] sm:text-[1.75rem] lg:text-[2.5rem]"
-                                  style={{
-                                    fontFamily: EDITORIAL_DISPLAY_FONT,
-                                    color: chPal.accentTextCss,
-                                  }}
-                                >
-                                  {st.value}
-                                </p>
-                                <p
-                                  className="mt-1 text-[10.5px] sm:text-xs font-medium leading-[1.2] lg:leading-snug opacity-90"
-                                  style={{ color: chPal.textCss }}
-                                >
-                                  {st.label}
-                                </p>
+                      {(footerCompanies.length > 0 || footerLinks.length > 0) && (
+                        <footer
+                          className="eitem-footer era-color-fade w-full shrink-0 pt-2.5 sm:pt-3 pb-[max(4px,env(safe-area-inset-bottom))] border-t flex flex-wrap items-center justify-between gap-2.5 sm:gap-3"
+                          style={{ borderColor: "var(--era-divider)" }}
+                        >
+                          <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
+                            {footerCompanies.map((comp) => (
+                              <div
+                                key={comp.id}
+                                className="inline-flex items-center rounded-lg px-2 py-1 shadow-sm"
+                                style={{
+                                  backgroundColor: "var(--era-surface-bg)",
+                                  border: "1px solid rgba(11, 29, 58, 0.1)",
+                                }}
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={comp.logo}
+                                  alt={`${comp.name} logo`}
+                                  className="block h-[clamp(28px,4vw,44px)] w-auto max-w-[116px] lg:max-w-[128px] object-contain"
+                                />
                               </div>
                             ))}
                           </div>
-                        )}
 
-                        {item.badges && item.badges.length > 0 && (
-                          <div className="eitem-extra flex flex-wrap gap-1.5 pt-0.5">
-                            {item.badges.map((badge) => (
-                              <span
-                                key={badge}
-                                className="rounded-full px-2.5 py-1 text-xs font-semibold leading-none"
-                                style={{
-                                  border: `1px solid color-mix(in srgb, ${chPal.accentCss} 45%, transparent)`,
-                                  color: chPal.accentTextCss,
-                                }}
-                              >
-                                {badge}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-
-                        {/* 2026 Ecosystem 2x2 grid of 4 white logo tiles */}
-                        {item.type === "ecosystem" && (
-                          <div className="grid grid-cols-2 gap-1.5 sm:gap-2 lg:gap-3 pt-0.5 lg:pt-2">
-                            {siteContent.companies.map((c) => (
-                              <a
-                                key={c.id}
-                                href={c.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                aria-label={`${c.name} — ${siteContent.companiesSection.visitLabel}`}
-                                className="eco-logo-tile group rounded-xl p-2 pb-2 lg:p-3.5 lg:pb-[17px] flex items-center justify-between gap-1.5 lg:gap-2 shadow-sm transition-transform duration-200 hover:-translate-y-0.5"
-                                style={{
-                                  backgroundColor: chPal.surfaceBgCss,
-                                  color: chPal.surfaceTextCss,
-                                  borderBottom: "none",
-                                }}
-                              >
-                                <div className="relative h-[clamp(22px,3.3svh,28px)] lg:h-9 w-full max-w-[155px]">
-                                  <Image
-                                    src={c.logo}
-                                    alt={`${c.name} logo`}
-                                    fill
-                                    sizes="160px"
-                                    className="object-contain object-left"
-                                  />
-                                </div>
-                                <span
-                                  aria-hidden="true"
-                                  className="text-xs font-bold shrink-0 opacity-70 group-hover:opacity-100"
-                                >
-                                  ↗
-                                </span>
-                              </a>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Framed Photo Stamps below copy block (may bleed slightly left across giant year, never overlaps copy) */}
-                      {item.stamps && item.stamps.length > 0 && (
-                        <div className="ml-0 lg:-ml-[2.5vw] flex items-start gap-3 lg:gap-4 pt-3">
-                          {item.stamps.slice(0, 2).map((stamp, sIdx) => {
-                            const stampFrameColor =
-                              sIdx === 0 ? chPal.secondaryCss : chPal.accentCss;
-                            return (
-                              <figure
-                                key={sIdx}
-                                className={`era-stamp shrink-0 will-change-transform ${sIdx === 1 && (chIdx === 1 || chIdx === 4)
-                                    ? "lg:mt-3"
-                                    : ""
-                                  }`}
-                                style={{
-                                  width: `${CONFIG.chapterItem.stampWidthVw}vw`,
-                                }}
-                              >
-                                <div
-                                  className="relative aspect-[4/3] w-full overflow-hidden p-1 shadow-md"
+                          {footerLinks.length > 0 && (
+                            <div className="ml-auto flex flex-wrap items-center justify-end gap-1.5 sm:gap-2">
+                              {footerLinks.map((comp) => (
+                                <a
+                                  key={comp.id}
+                                  href={comp.url}
+                                  target="_blank"
+                                  rel="noopener"
+                                  className="era-color-fade inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] sm:text-xs font-semibold shadow-sm transition-opacity duration-200 hover:opacity-90 whitespace-nowrap"
                                   style={{
-                                    backgroundColor: chPal.surfaceBgCss,
-                                    border: `${CONFIG.chapterItem.stampBorderPx}px solid ${stampFrameColor}`,
-                                    borderRadius: `${CONFIG.chapterItem.stampRadiusPx}px`,
+                                    backgroundColor: "var(--era-button-bg)",
+                                    color: "var(--era-button-text)",
                                   }}
                                 >
-                                  <div className="relative h-full w-full overflow-hidden rounded-[3px]">
-                                    <Image
-                                      src={stamp.src}
-                                      alt={stamp.alt}
-                                      fill
-                                      sizes="12vw"
-                                      className="object-cover"
-                                    />
-                                  </div>
-                                </div>
-                                <figcaption
-                                  className="mt-1 text-[11px] font-semibold uppercase tracking-[0.09em] truncate"
-                                  style={{ color: chPal.textCss }}
-                                >
-                                  {stamp.caption}
-                                </figcaption>
-                              </figure>
-                            );
-                          })}
-                        </div>
+                                  <span>
+                                    {footerLinks.length === 1
+                                      ? "Visit website"
+                                      : comp.buttonLabel}
+                                  </span>
+                                  <span aria-hidden="true">↗</span>
+                                </a>
+                              ))}
+                            </div>
+                          )}
+                        </footer>
                       )}
                     </article>
                   );
@@ -3328,10 +2498,12 @@ export function CompaniesChapters() {
           >
             <div className="overflow-hidden mb-1.5 lg:mb-3">
               <p
-                className="open-year-label text-center font-serif italic text-lg sm:text-2xl xl:text-3xl will-change-transform"
+                className="open-year-label era-color-fade text-center font-serif italic text-lg sm:text-2xl xl:text-3xl will-change-transform"
                 style={{ color: "var(--era-text)" }}
               >
-                {openingLabel}
+                {activeSlide?.type === "intro"
+                  ? activeSlide.eraLabel ?? activeSlide.headline
+                  : openingLabel}
               </p>
             </div>
 
@@ -3354,12 +2526,12 @@ export function CompaniesChapters() {
                   <div
                     key={colIdx}
                     data-open-col-wrap={colIdx}
-                    className="relative overflow-hidden"
+                    className="era-color-fade relative overflow-hidden"
                     style={
                       isOutline
                         ? {
-                          WebkitTextStroke:
-                            "var(--era-outline-stroke, 3px) var(--era-outline)",
+                          WebkitTextStrokeWidth: "var(--era-outline-stroke, 3px)",
+                          WebkitTextStrokeColor: "var(--era-outline)",
                           color: "transparent",
                         }
                         : { color: "var(--era-accent)" }
@@ -3391,151 +2563,6 @@ export function CompaniesChapters() {
               })}
             </div>
           </div>
-
-          {/* Footprint Trail (Bottom-Left above rail on desktop, visible from Chapter 2 onward) */}
-          <div
-            ref={footprintRef}
-            className="hidden lg:block pointer-events-none absolute left-[3vw] z-25 w-[40vw]"
-            style={{
-              bottom: `${railBottomInset + 8}px`,
-              height: `${CONFIG.footprint.heightPx}px`,
-              opacity: 0,
-            }}
-          >
-            <div className="relative flex flex-col justify-center h-full">
-              <div className="relative w-full h-[2px] bg-[var(--era-outline)]/25">
-                <div
-                  ref={footprintFillRef}
-                  className="absolute inset-0 origin-left will-change-transform"
-                  style={{
-                    backgroundColor: "var(--era-accent)",
-                    transform: "scaleX(0)",
-                  }}
-                />
-              </div>
-              <div className="relative flex items-start justify-between -mt-[6px]">
-                {siteContent.footprint.map((st, idx) => {
-                  const lit = activeFootprintYear >= st.year;
-                  return (
-                    <div
-                      key={st.name}
-                      className="flex flex-col items-center gap-1"
-                    >
-                      <span
-                        data-fp-dot={idx}
-                        className="block h-2.5 w-2.5 rounded-full will-change-transform"
-                        style={{
-                          backgroundColor: lit
-                            ? "var(--era-accent)"
-                            : "transparent",
-                          border: `2px solid ${lit ? "var(--era-accent)" : "var(--era-outline)"
-                            }`,
-                          opacity: lit ? 1 : 0.45,
-                        }}
-                      />
-                      <span
-                        className="whitespace-nowrap font-semibold tracking-[0.06em]"
-                        style={{
-                          fontSize: `${CONFIG.footprint.fontSizePx}px`,
-                          color: "var(--era-text)",
-                          opacity: lit ? 1 : 0.45,
-                        }}
-                      >
-                        {st.name}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          {/* Chapter 3 Badge Marquee Lane (bottom right/full lane above rail, pauses on hover) */}
-          {marqueeBadges.length > 0 && (
-            <div
-              ref={marqueeRef}
-              className="absolute left-5 right-5 lg:left-[46vw] lg:right-[3vw] bottom-[calc(58px+env(safe-area-inset-bottom))] lg:bottom-[76px] h-[40px] lg:h-[54px] z-25 overflow-hidden [&:hover_.animate-marquee-left]:[animation-play-state:paused] [&:hover_.animate-marquee-right]:[animation-play-state:paused]"
-              style={{ opacity: 0 }}
-            >
-              <div className="flex flex-col justify-center gap-1.5 h-full">
-                {[0, 1].map((row) => (
-                  <div key={row} className="overflow-hidden">
-                    <div
-                      className={`flex w-max ${row === 0
-                          ? "animate-marquee-left"
-                          : "animate-marquee-right"
-                        }`}
-                    >
-                      {[0, 1].map((dup) => (
-                        <div
-                          key={dup}
-                          className="flex shrink-0 items-center gap-5 pr-5"
-                        >
-                          {marqueeBadges.map((badge, bIdx) => (
-                            <span
-                              key={`${dup}-${bIdx}`}
-                              className="inline-flex items-center gap-5 font-semibold uppercase tracking-[0.12em] whitespace-nowrap"
-                              style={{
-                                fontSize: `${CONFIG.marquee.fontSizePx}px`,
-                                color: "var(--era-accent-text)",
-                              }}
-                            >
-                              <span>{badge}</span>
-                              <span
-                                aria-hidden="true"
-                                className="inline-block h-1.5 w-1.5 rotate-45"
-                                style={{ backgroundColor: "var(--era-accent)" }}
-                              />
-                            </span>
-                          ))}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Full-Bleed Break Overlay (Ch 3 -> Ch 4: 40vh photo with bottom scrim & caption) */}
-          {chapters[2]?.break && (
-            <div
-              ref={breakOverlayRef}
-              className="pointer-events-none absolute inset-0 z-35 overflow-hidden"
-              style={{ opacity: 0 }}
-            >
-              <div className="break-photo-img relative h-full w-full will-change-transform">
-                <Image
-                  src={chapters[2].break.image}
-                  alt={chapters[2].break.alt}
-                  fill
-                  sizes="100vw"
-                  className="object-cover"
-                />
-              </div>
-              <div
-                aria-hidden="true"
-                className="absolute inset-x-0 bottom-0 h-[36vh]"
-                style={{
-                  background: siteContent.timeline.uiColors.breakScrim,
-                }}
-              />
-              <div
-                className="absolute left-5 lg:left-[4vw] bottom-[calc(68px+env(safe-area-inset-bottom))] lg:bottom-[94px] z-10"
-                style={{ color: initialPalette.surfaceBgCss }}
-              >
-                <p
-                  className="text-xs font-bold uppercase tracking-[0.2em]"
-                  style={{ color: siteContent.timeline.uiColors.breakAccent }}
-                >
-                  {chapters[2].break.year}
-                </p>
-                <p className="mt-1 text-lg sm:text-2xl xl:text-3xl font-bold tracking-tight">
-                  {chapters[2].break.caption}
-                </p>
-              </div>
-            </div>
-          )}
 
           {/* Mobile (<1024px) soft bottom fade into white Footer on final 2026 slide */}
           <div
