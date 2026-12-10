@@ -1,9 +1,9 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useState } from "react";
 import { siteContent } from "@/data/content";
 import { scrollToSection, scrollToTop } from "@/lib/scroll";
+import Logo from "@/components/ui/Logo";
 
 const HIDDEN_HERO_LOGO_STYLE = { visibility: "hidden", opacity: 0 } as const;
 
@@ -138,23 +138,11 @@ export function Navbar() {
             style={isPinnedHeroMode ? HIDDEN_HERO_LOGO_STYLE : undefined}
           >
             {isPinnedHeroMode ? (
-              <Image
-                src="/logo/alliance_logo.png"
-                alt={siteContent.brand.logoAlt}
-                width={485}
-                height={125}
-                priority
-                className="block w-[485px] h-[125px] max-w-none select-none object-contain contrast-[1.15]"
-              />
+              <Logo size={64} />
+            ) : viewportMode === "mobile" ? (
+              <Logo size="clamp(6.9px, 2.05vw, 8.4px)" />
             ) : (
-              <Image
-                src="/logo/alliance_logo.png"
-                alt={siteContent.brand.logoAlt}
-                width={485}
-                height={125}
-                priority
-                className="block w-[clamp(138px,41vw,168px)] h-auto md:w-[200px] md:h-[52px] select-none object-contain contrast-[1.15]"
-              />
+              <Logo size={10} />
             )}
           </a>
         </div>

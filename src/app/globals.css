@@ -1,9 +1,6 @@
 @import "tailwindcss";
 
 :root {
-  /* Fixed header height CSS variable (56px mobile, 64px >= 768px) */
-  --header-h: 56px;
-
   /* Core brand palette */
   --color-bg: #ffffff;
   --color-surface: #ffffff;
@@ -15,15 +12,7 @@
 
   /* Brand accents from Alliance logo */
   --color-orange: #f28c28;
-  --hero-marquee-blue: #1273cc;
-  /* Composited equivalents of #FBC27A (0%) -> #FBF7EE (28%..72%) -> #7FCB97 (100%) over #FFFFFF so contour lines remain visible */
-  --hero-bg-gradient: linear-gradient(
-    to bottom,
-    rgba(247, 138, 0, 0.52) 0%,
-    rgba(205, 155, 42, 0.08) 28%,
-    rgba(205, 155, 42, 0.08) 72%,
-    rgba(9, 155, 55, 0.52) 100%
-  );
+  --brand-orange-line: #E8680C;
   --color-blue: #1e6fd9;
   --color-green: #3ba55d;
 
@@ -40,48 +29,9 @@
   --color-green-tint: var(--bg-stop-green);
   --color-navy-tint: var(--bg-stop-blue);
 
-  /* Brand palette CSS variables for "Our Journey" eras */
-  --journey-cream: #f2eee6;
-  --journey-navy: #0b1d3a;
-  --journey-white: #ffffff;
-  --journey-student-bg: #0c843c;
-  --journey-student-accent: #b8f0c8;
-  --journey-student-accent-text: #ecfff1;
-  --journey-edu-bg: #1b4f9c;
-  --journey-edu-accent: #9ad4ff;
-  --journey-edu-accent-text: #cfe9ff;
-  --journey-nexcore-bg: #0e4c7a;
-  --journey-nexcore-bg-deep: #0a3a5e;
-  --journey-nexcore-accent: #f28c1a;
-  --journey-nexcore-accent-text: #ffbe6b;
-  --journey-nexcore-secondary: #29b1e5;
-  --journey-global-bg: #24246c;
-  --journey-global-accent: #ff3b3b;
-  --journey-global-secondary: #6fd39a;
-  --journey-institute-bg: #0b1b2e;
-  --journey-institute-accent: #35a8e8;
-  --journey-cream-accent-text: #9a4a03;
-  --journey-brand-orange: #f28c1a;
-  --journey-surface-bg: #ffffff;
-  --journey-surface-text: #0b1d3a;
-  --journey-divider-light: rgba(255, 255, 255, 0.22);
-  --journey-divider-dark: rgba(11, 29, 58, 0.18);
-  --journey-rule-red: #de3836;
-  --journey-break-gold: #ffb066;
-
-  /* Full-width Final Stats Bar theme gradient */
-  --stats-blue-start: #1565a8;
-  --stats-blue-end: #1b7acb;
-
   /* Semantic tokens */
   --background: var(--color-bg);
   --foreground: var(--color-navy);
-}
-
-@media (min-width: 768px) {
-  :root {
-    --header-h: 64px;
-  }
 }
 
 @theme inline {
@@ -101,7 +51,6 @@ html {
   color: var(--color-navy);
   scroll-padding-top: 64px;
   scroll-behavior: auto;
-  overflow-x: clip;
 }
 
 body {
@@ -123,6 +72,7 @@ body {
   0% {
     transform: translate3d(0%, 0, 0);
   }
+
   100% {
     transform: translate3d(-50%, 0, 0);
   }
@@ -132,6 +82,7 @@ body {
   0% {
     transform: translate3d(-50%, 0, 0);
   }
+
   100% {
     transform: translate3d(0%, 0, 0);
   }
@@ -145,159 +96,21 @@ body {
   animation: marquee-right 40s linear infinite;
 }
 
+@media (max-width: 1023px) {
+  .animate-marquee-left {
+    animation-duration: 54s;
+  }
+
+  .animate-marquee-right {
+    animation-duration: 60s;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+
   .animate-marquee-left,
   .animate-marquee-right {
     animation: none;
-  }
-}
-
-/* Smooth 800ms ease-in-out era cross-fade using CSS variables */
-.era-stage-fade {
-  transition: background-color 800ms ease-in-out, color 800ms ease-in-out;
-}
-
-.era-color-fade {
-  transition:
-    color 800ms ease-in-out,
-    background-color 800ms ease-in-out,
-    border-color 800ms ease-in-out,
-    -webkit-text-stroke-color 800ms ease-in-out;
-}
-
-.era-rail-dot-active {
-  transition:
-    left 420ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 800ms ease-in-out,
-    border-color 800ms ease-in-out;
-}
-
-/* Shared Journey Slide Text Block (single source of truth for all 2011–2026 & intro slides) */
-.journey-text-block {
-  width: 100%;
-  max-width: 700px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  text-align: left;
-}
-
-.journey-headline {
-  margin: 0 0 15px 0;
-  font-size: clamp(24px, 3vw, 44px);
-  font-weight: 700;
-  line-height: 1.08;
-  letter-spacing: 1.25px;
-  text-transform: uppercase;
-  color: var(--era-text);
-  hyphens: none;
-  overflow-wrap: normal;
-  word-break: normal;
-}
-
-.journey-tagline {
-  margin: 0 0 20px 0;
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-weight: 400;
-  font-size: clamp(20px, 2.6vw, 38px);
-  line-height: 1.25;
-  color: var(--era-accent-text);
-}
-
-.journey-proof-wrap {
-  margin: 0 0 16px 0;
-}
-
-.journey-proof {
-  display: inline-flex;
-  align-items: center;
-  padding: 10px 22px;
-  border-radius: 9999px;
-  background-color: var(--era-accent);
-  color: var(--era-surface-text);
-  font-weight: 700;
-  font-size: clamp(14px, 1.3vw, 19px);
-  line-height: 1.2;
-}
-
-.journey-points {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  width: 100%;
-  border: 0;
-  color: var(--era-text);
-  hyphens: none;
-  overflow-wrap: normal;
-  word-break: normal;
-}
-
-.journey-point {
-  display: flex;
-  align-items: flex-start;
-  gap: 16px;
-  padding: 9px 0;
-  border: 0;
-}
-
-.journey-point-bullet {
-  width: 12px;
-  height: 12px;
-  border-radius: 9999px;
-  background-color: var(--era-accent);
-  flex-shrink: 0;
-  margin-top: 0.42em;
-}
-
-.journey-point-text {
-  flex: 1 1 0%;
-  min-width: 0;
-  font-size: clamp(15px, 1.5vw, 22px);
-  font-weight: 450;
-  line-height: 1.4;
-}
-
-@media (max-width: 699px) {
-  .journey-text-block {
-    max-width: 100%;
-  }
-
-  .journey-headline {
-    font-size: clamp(20px, 5.2vw, 28px);
-    margin-bottom: 10px;
-  }
-
-  .journey-tagline {
-    font-size: clamp(16px, 4.3vw, 22px);
-    line-height: 1.22;
-    margin-bottom: 12px;
-  }
-
-  .journey-proof-wrap {
-    margin-bottom: 10px;
-  }
-
-  .journey-proof {
-    font-size: clamp(12px, 3.2vw, 14px);
-    padding: 7px 16px;
-  }
-
-  .journey-point {
-    gap: 12px;
-    padding: 5px 0;
-  }
-
-  .journey-point-bullet {
-    width: 10px;
-    height: 10px;
-    margin-top: 0.42em;
-  }
-
-  .journey-point-text {
-    font-size: clamp(13px, 3.6vw, 16px);
-    line-height: 1.38;
   }
 }
 
