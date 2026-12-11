@@ -22,10 +22,7 @@ export function Statement() {
     const headline = headlineRef.current;
     if (!headline || prefersReducedMotion()) return;
 
-    const mm = gsap.matchMedia();
-
-    // Desktop & Tablet (>=768px): keep existing scrubbed word-by-word reveal
-    mm.add("(min-width: 768px)", () => {
+    const ctx = gsap.context(() => {
       const words = headline.querySelectorAll<HTMLElement>(".split-word");
       if (!words.length) return;
 
@@ -50,7 +47,7 @@ export function Statement() {
           },
         }
       );
-    });
+    }, headline);
 
     let cancelled = false;
     if (document.fonts && document.fonts.ready) {
@@ -61,7 +58,7 @@ export function Statement() {
 
     return () => {
       cancelled = true;
-      mm.revert();
+      ctx.revert();
     };
   }, []);
 
@@ -69,14 +66,11 @@ export function Statement() {
     <section
       id="statement"
       aria-labelledby="statement-heading"
-      className="relative z-20 bg-transparent scroll-mt-[var(--header-h)] pt-4 pb-12 px-5 md:pt-[96px] md:pb-[10vh] md:px-10"
+      className="relative z-20 bg-transparent scroll-mt-14 md:scroll-mt-16 pt-28 sm:pt-28 md:pt-[96px] pb-12 sm:pb-16 md:pb-[10vh] px-5 sm:px-10"
     >
-      <div className="mx-auto max-w-5xl text-center flex flex-col items-center gap-5 md:gap-9">
+      <div className="mx-auto max-w-5xl text-center flex flex-col items-center gap-6 sm:gap-9">
         {/* Since 2011 laurel badge */}
-        <div
-          data-statement-badge
-          className="mobile-seq-hidden inline-flex items-center gap-2.5 rounded-full border border-[var(--color-border)] px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-navy)]"
-        >
+        <div className="inline-flex items-center gap-2.5 rounded-full border border-[var(--color-border)] px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-navy)]">
           {/* Left laurel sprig */}
           <svg
             viewBox="0 0 24 24"
@@ -110,17 +104,14 @@ export function Statement() {
           </svg>
         </div>
 
-        <div id="statement-heading" ref={headlineRef} className="mobile-seq-hidden w-full">
+        <div id="statement-heading" ref={headlineRef}>
           <SplitText
             lines={siteContent.statement.lines}
-            className="text-[clamp(1.45rem,6.2vw,2.25rem)] md:text-[clamp(1.5rem,6vw,3.5rem)] lg:text-[clamp(2rem,5.2vw,4.5rem)] leading-[1.18] md:leading-[1.1] lg:leading-[1.08] tracking-tight"
+            className="text-[clamp(1.5rem,6vw,3.5rem)] lg:text-[clamp(2rem,5.2vw,4.5rem)] leading-[1.1] lg:leading-[1.08] tracking-tight"
           />
         </div>
 
-        <p
-          data-statement-subcopy
-          className="mobile-seq-hidden max-w-2xl text-sm sm:text-base md:text-lg lg:text-xl text-[var(--color-navy-muted)] leading-relaxed"
-        >
+        <p className="max-w-2xl text-base sm:text-lg lg:text-xl text-[var(--color-navy-muted)] leading-relaxed">
           {siteContent.statement.subcopy}
         </p>
       </div>

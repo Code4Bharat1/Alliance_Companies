@@ -1,8 +1,8 @@
 @import "tailwindcss";
 
 :root {
-  /* Fixed header height CSS variable (two-row compact mobile header, 64px >= 768px) */
-  --header-h: 104px;
+  /* Fixed header height CSS variable (56px mobile, 64px >= 768px) */
+  --header-h: 56px;
 
   /* Core brand palette */
   --color-bg: #ffffff;
@@ -100,7 +100,7 @@
 html {
   background-color: var(--bg-stop-white);
   color: var(--color-navy);
-  scroll-padding-top: var(--header-h);
+  scroll-padding-top: 64px;
   scroll-behavior: auto;
   overflow-x: clip;
 }
@@ -315,12 +315,6 @@ body {
   .journey-point-text {
     font-size: clamp(12.5px, 3.35vw, 14.5px);
     line-height: 1.3;
-  }
-}
-
-@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
-  .mobile-seq-hidden {
-    opacity: 0;
   }
 }
 

@@ -23,152 +23,31 @@ export function Hero() {
   useEffect(() => {
     if (reducedMotion) return;
 
-    const mm = gsap.matchMedia();
+    const section = sectionRef.current;
+    const heroBg = heroBgRef.current;
+    const logoSlot = logoSlotRef.current;
+    const brandLogo = document.getElementById("brand-logo");
+    const logoDock = document.getElementById("logo-dock");
+    const navbarBackdrop = document.getElementById("navbar-backdrop");
+    const navbarSince = document.getElementById("navbar-since");
+    const navbarCta = document.getElementById("navbar-cta");
+    const statementEl = document.getElementById("statement");
 
-    // MOBILE (<768px): Sequential entrance (Logo settles -> Heading -> Description -> Buttons)
-    mm.add("(max-width: 767px)", () => {
-      let cancelled = false;
-      let innerCtx: gsap.Context | null = null;
+    if (!section || !brandLogo || !logoDock || !logoSlot) return;
 
-      const runMobileSequence = async () => {
-        if (document.fonts && document.fonts.ready) {
-          try {
-            await document.fonts.ready;
-          } catch {
-            // Proceed safely if font readiness rejects
-          }
-        }
-        if (cancelled) return;
+    let cancelled = false;
+    let ctx: gsap.Context | null = null;
+    let revealTween: gsap.core.Tween | null = null;
 
-        const mobileBackdrop = document.getElementById("mobile-navbar-backdrop");
-        const mobileLogoRow = document.getElementById("mobile-navbar-logo-row");
-        const mobileNavRow = document.getElementById("mobile-navbar-nav-row");
-        const statementEl = document.getElementById("statement");
-        const statementBadge = statementEl?.querySelector("[data-statement-badge]");
-        const statementHeading = document.getElementById("statement-heading");
-        const statementSubcopy = statementEl?.querySelector("[data-statement-subcopy]");
+    const forceTop = () => {
+      window.scrollTo(0, 0);
+      const loco = getLocomotiveScroll();
+      if (loco) {
+        loco.scrollTo(0, { immediate: true, force: true });
+      }
+    };
 
-        innerCtx = gsap.context(() => {
-          const seq = gsap.timeline({ defaults: { overwrite: "auto" } });
-
-          // Step 1 & 2: Logo enters at top and smoothly settles into its reserved space
-          if (mobileLogoRow) {
-            seq.fromTo(
-              mobileLogoRow,
-              { opacity: 0, y: -10, scale: 0.96 },
-              {
-                opacity: 1,
-                y: 0,
-                scale: 1,
-                duration: 0.48,
-                ease: "power3.out",
-                clearProps: "transform",
-              },
-              0
-            );
-          }
-
-          // Step 3: Badge & Heading gradually appear below after the logo settles
-          const headingTargets = [statementBadge, statementHeading].filter(
-            (el): el is Element => Boolean(el)
-          );
-          if (headingTargets.length > 0) {
-            seq.fromTo(
-              headingTargets,
-              { opacity: 0, y: 18 },
-              {
-                opacity: 1,
-                y: 0,
-                duration: 0.52,
-                stagger: 0.08,
-                ease: "power3.out",
-                clearProps: "transform",
-              },
-              0.42
-            );
-          }
-
-          // Step 4: Description follows smoothly
-          if (statementSubcopy) {
-            seq.fromTo(
-              statementSubcopy,
-              { opacity: 0, y: 12 },
-              {
-                opacity: 1,
-                y: 0,
-                duration: 0.45,
-                ease: "power2.out",
-                clearProps: "transform",
-              },
-              0.68
-            );
-          }
-
-          // Step 5: Header navigation row & buttons appear last
-          if (mobileBackdrop) {
-            seq.fromTo(
-              mobileBackdrop,
-              { opacity: 0 },
-              {
-                opacity: 1,
-                duration: 0.38,
-                ease: "power2.out",
-              },
-              0.9
-            );
-          }
-          if (mobileNavRow) {
-            seq.fromTo(
-              mobileNavRow,
-              { opacity: 0, y: 6 },
-              {
-                opacity: 1,
-                y: 0,
-                duration: 0.38,
-                ease: "power2.out",
-                clearProps: "transform",
-              },
-              0.92
-            );
-          }
-        });
-      };
-
-      void runMobileSequence();
-
-      return () => {
-        cancelled = true;
-        innerCtx?.revert();
-      };
-    });
-
-    // DESKTOP & TABLET (>=768px): Existing pinned-hero logo flight into navbar dock
-    mm.add("(min-width: 768px)", () => {
-      const section = sectionRef.current;
-      const heroBg = heroBgRef.current;
-      const logoSlot = logoSlotRef.current;
-      const brandLogo = document.getElementById("brand-logo");
-      const logoDock = document.getElementById("logo-dock");
-      const navbarBackdrop = document.getElementById("navbar-backdrop");
-      const navbarSince = document.getElementById("navbar-since");
-      const navbarCta = document.getElementById("navbar-cta");
-      const statementEl = document.getElementById("statement");
-
-      if (!section || !brandLogo || !logoDock || !logoSlot) return;
-
-      let cancelled = false;
-      let ctx: gsap.Context | null = null;
-      let revealTween: gsap.core.Tween | null = null;
-
-      const forceTop = () => {
-        window.scrollTo(0, 0);
-        const loco = getLocomotiveScroll();
-        if (loco) {
-          loco.scrollTo(0, { immediate: true, force: true });
-        }
-      };
-
-      const setupPinnedHero = async () => {
+    const setupPinnedHero = async () => {
         // 1. Scroll restoration & immediate scroll reset
         if ("scrollRestoration" in history) {
           history.scrollRestoration = "manual";
@@ -367,17 +246,12 @@ export function Hero() {
         }
       };
 
-      void setupPinnedHero();
-
-      return () => {
-        cancelled = true;
-        revealTween?.kill();
-        ctx?.revert();
-      };
-    });
+    void setupPinnedHero();
 
     return () => {
-      mm.revert();
+      cancelled = true;
+      revealTween?.kill();
+      ctx?.revert();
     };
   }, [reducedMotion]);
 
@@ -386,32 +260,22 @@ export function Hero() {
       id="hero"
       ref={sectionRef}
       aria-label={siteContent.hero.ariaLabel}
-      className="relative z-10 flex w-full flex-col items-center justify-center pt-[calc(var(--header-h,104px)+20px)] pb-0 md:h-screen md:supports-[height:100svh]:h-[100svh] md:gap-[clamp(1.25rem,2.6vw,3rem)] md:pt-0 md:pb-10 lg:pb-12 overflow-hidden bg-transparent"
+      className="relative z-10 flex h-screen supports-[height:100svh]:h-[100svh] w-full flex-col items-center justify-center gap-[clamp(1.2rem,4.5vh,3.5rem)] md:gap-[clamp(1.25rem,2.6vw,3rem)] overflow-hidden bg-transparent pb-6 sm:pb-10 lg:pb-12"
     >
-      {/* Mobile (<768px) soft top gradient backdrop without bottom seam */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 md:hidden"
-        style={{
-          background:
-            "linear-gradient(to bottom, rgba(247, 138, 0, 0.22) 0%, rgba(205, 155, 42, 0.05) 65%, transparent 100%)",
-        }}
-      />
-
-      {/* Desktop & Tablet (>=768px) Hero-only symmetric gradient backdrop (fades out before Statement rises over Hero) */}
+      {/* Hero-only symmetric gradient backdrop (fades out before Statement rises over Hero) */}
       <div
         ref={heroBgRef}
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 hidden md:block"
+        className="pointer-events-none absolute inset-0 -z-10"
         style={{ background: "var(--hero-bg-gradient)" }}
       />
 
-      {/* Desktop & Tablet (>=768px) Logo slot: reserves exact space for the fixed logo (z-index 2); static heading only under reducedMotion */}
+      {/* Logo slot: reserves exact space for the fixed logo (z-index 2) across desktop & mobile; static heading only under reducedMotion */}
       {!reducedMotion && (
         <div
           ref={logoSlotRef}
           id="hero-logo-slot"
-          className="hidden md:block relative z-[2] w-[clamp(280px,26vw,500px)] h-auto pointer-events-none"
+          className="block relative z-[2] w-[min(560px,76vw,175svh)] md:w-[clamp(280px,26vw,500px)] md:h-auto pointer-events-none"
           style={{ aspectRatio: "485 / 125" }}
           aria-hidden="true"
         />
@@ -419,7 +283,7 @@ export function Hero() {
 
       {reducedMotion && (
         <div
-          className="relative z-[2] hidden md:flex flex-col items-center text-center px-6 gap-2"
+          className="relative z-[2] flex flex-col items-center text-center px-6 gap-2"
         >
           <span className="text-xs font-semibold uppercase tracking-[0.22em] text-[var(--color-orange)]">
             {siteContent.brand.since}
