@@ -87,12 +87,12 @@ const RAW_SLOTS: readonly CanvasSlotConfig[] = [
   {
     slot: "D",
     itemIndex: 3,
-    x: 110.5,
-    y: 14.3,
-    w: 10.5,
-    aspectW: 115,
-    aspectH: 110,
-    muted: true,
+    x: 112.0,
+    y: 9.0,
+    w: 14.5,
+    aspectW: 3,
+    aspectH: 4,
+    muted: false,
     accentBar: false,
   },
   {
@@ -165,10 +165,10 @@ const RAW_SLOTS: readonly CanvasSlotConfig[] = [
     slot: "K",
     itemIndex: 10,
     x: 243.5,
-    y: 15.1,
-    w: 27.0,
-    aspectW: 1,
-    aspectH: 1,
+    y: 8.0,
+    w: 22.5,
+    aspectW: 3,
+    aspectH: 4,
     muted: false,
     accentBar: false,
   },
@@ -226,7 +226,7 @@ const CONFIG = {
   textSlots: {
     heading: { x: -6 * 0.78, y: -2.5, w: 32, h: 16 },
     t1: { x: 68.2 * 0.78, y: 13.5, w: 15.9, h: 6.5, fontSizeU: 1.4 },
-    t2: { x: 243.5 * 0.78, y: 46.5, w: 27.7, h: 4.8 },
+    t2: { x: 243.5 * 0.78, y: 40.5, w: 27.7, h: 4.8 },
   },
   label: {
     offsetAboveU: 1.4,
@@ -2431,15 +2431,25 @@ export function JourneyGallery() {
                     </div>
 
                     <figure className="flex flex-col gap-3 rounded-2xl border border-[var(--color-border)] bg-white p-3.5 shadow-[0_10px_28px_-10px_rgba(11,31,58,0.12)]">
-                      <div className="relative w-full aspect-[16/10] overflow-hidden rounded-xl bg-[var(--color-gallery-bg)]">
-                        <div className="phone-card-parallax relative w-full h-[calc(100%+32px)] -top-[16px]">
+                      <div
+                        className={`relative w-full ${
+                          item.id === "nexcore-llp-2024" ? "aspect-[3/4]" : "aspect-[16/10]"
+                        } overflow-hidden rounded-xl bg-[var(--color-gallery-bg)]`}
+                      >
+                        <div
+                          className={
+                            item.id === "nexcore-llp-2024"
+                              ? "relative w-full h-full"
+                              : "phone-card-parallax relative w-full h-[calc(100%+32px)] -top-[16px]"
+                          }
+                        >
                           <Image
                             src={item.image}
                             alt={item.alt}
                             fill
                             loading="lazy"
                             sizes="(max-width: 767px) 84vw"
-                            className="object-cover"
+                            className={item.id === "nexcore-llp-2024" ? "object-contain bg-white" : "object-cover"}
                           />
                         </div>
                       </div>
@@ -2563,16 +2573,24 @@ export function JourneyGallery() {
                   className={`mobile-journey-card ${sizeConfig.span} flex flex-col gap-4`}
                 >
                   <div
-                    className={`mobile-card-photo relative w-full ${sizeConfig.aspect} overflow-hidden rounded-2xl bg-white border border-[var(--color-border)]`}
+                    className={`mobile-card-photo relative w-full ${
+                      item.id === "nexcore-llp-2024" ? "aspect-[3/4]" : sizeConfig.aspect
+                    } overflow-hidden rounded-2xl bg-white border border-[var(--color-border)]`}
                   >
-                    <div className="mobile-card-parallax relative w-full h-[calc(100%+40px)] -top-[20px]">
+                    <div
+                      className={
+                        item.id === "nexcore-llp-2024"
+                          ? "relative w-full h-full"
+                          : "mobile-card-parallax relative w-full h-[calc(100%+40px)] -top-[20px]"
+                      }
+                    >
                       <Image
                         src={item.image}
                         alt={item.alt}
                         fill
                         loading="lazy"
                         sizes="(max-width: 767px) 100vw, 50vw"
-                        className="object-cover"
+                        className={item.id === "nexcore-llp-2024" ? "object-contain bg-white" : "object-cover"}
                       />
                     </div>
                   </div>
