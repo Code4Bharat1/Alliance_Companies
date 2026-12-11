@@ -19,7 +19,7 @@ export const leadershipData: LeadershipData = {
   eyebrow: "LEADERSHIP",
   name: "Dr. Awab Faikih",
   designation: "Chairman & Managing Director",
-  photo: "C:\Users\sanika\Desktop\alliance\public\assets\Profile_image.jpeg",
+  photo: "/assets/Profile_image.jpeg",
   bio: [
     "Leading Alliance Group's vision across education, technology and institutional growth.",
     "From One Classroom to One Group",

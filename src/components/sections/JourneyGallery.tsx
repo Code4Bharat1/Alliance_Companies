@@ -1984,11 +1984,11 @@ export function JourneyGallery() {
                   <div
                     role="img"
                     aria-label={leaderAriaLabel}
-                    className="final-split-left relative w-full aspect-[4/5] overflow-hidden rounded-2xl border border-[var(--color-border)]"
+                    className="final-split-left relative w-full aspect-square overflow-hidden rounded-2xl border border-[var(--color-border)] bg-white"
                     style={{
                       backgroundImage: `url("${leadershipData.photo}")`,
-                      backgroundSize: "281% auto",
-                      backgroundPosition: "100% 59%",
+                      backgroundSize: "100% auto",
+                      backgroundPosition: "50% 26%",
                       backgroundRepeat: "no-repeat",
                     }}
                   />
@@ -2310,11 +2310,11 @@ export function JourneyGallery() {
                   <div
                     role="img"
                     aria-label={leaderAriaLabel}
-                    className="relative mx-auto aspect-[4/5] w-full max-w-[260px] overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-gallery-bg)]"
+                    className="relative mx-auto aspect-square w-full max-w-[260px] overflow-hidden rounded-xl border border-[var(--color-border)] bg-white"
                     style={{
                       backgroundImage: `url("${leadershipData.photo}")`,
-                      backgroundSize: "281% auto",
-                      backgroundPosition: "100% 59%",
+                      backgroundSize: "100% auto",
+                      backgroundPosition: "50% 26%",
                       backgroundRepeat: "no-repeat",
                     }}
                   />
@@ -2484,11 +2484,11 @@ export function JourneyGallery() {
                 <div
                   role="img"
                   aria-label={leaderAriaLabel}
-                  className="mobile-final-img relative aspect-[4/5] w-full max-w-[320px] overflow-hidden rounded-2xl border border-[var(--color-border)] bg-white"
+                  className="mobile-final-img relative aspect-square w-full max-w-[320px] overflow-hidden rounded-2xl border border-[var(--color-border)] bg-white"
                   style={{
                     backgroundImage: `url("${leadershipData.photo}")`,
-                    backgroundSize: "281% auto",
-                    backgroundPosition: "100% 59%",
+                    backgroundSize: "100% auto",
+                    backgroundPosition: "50% 26%",
                     backgroundRepeat: "no-repeat",
                   }}
                 />
