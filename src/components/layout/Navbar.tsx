@@ -107,21 +107,7 @@ export function Navbar() {
         {/* Left: Dock target placeholder matching alliance_logo.png aspect ratio (485:125) */}
         <div
           id="logo-dock"
-          className="relative flex items-center shrink-0 pointer-events-auto min-[721px]:justify-self-start"
-          style={
-            viewportMode !== "mobile"
-              ? {
-                  width: "200px",
-                  height: "52px",
-                  minWidth: "200px",
-                  minHeight: "52px",
-                }
-              : {
-                  width: "clamp(124px, 36vw, 160px)",
-                  aspectRatio: "485 / 125",
-                  minWidth: "124px",
-                }
-          }
+          className="relative flex items-center shrink-0 pointer-events-auto min-[721px]:justify-self-start w-[clamp(124px,36vw,160px)] min-w-[124px] aspect-[485/125] md:w-[200px] md:min-w-[200px] md:h-[52px] md:min-h-[52px] md:aspect-auto"
         >
           {/* Single logo element: starts hidden on desktop/mobile pinned mode until Hero measures & fades in */}
           <a

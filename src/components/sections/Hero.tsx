@@ -31,7 +31,6 @@ export function Hero() {
     const navbarBackdrop = document.getElementById("navbar-backdrop");
     const navbarSince = document.getElementById("navbar-since");
     const navbarCta = document.getElementById("navbar-cta");
-    const statementEl = document.getElementById("statement");
 
     if (!section || !brandLogo || !logoDock || !logoSlot) return;
 
@@ -121,10 +120,6 @@ export function Hero() {
             force3D: true,
           });
 
-          if (statementEl) {
-            gsap.set(statementEl, { y: () => window.innerHeight });
-          }
-
           const tl = gsap.timeline({
             scrollTrigger: {
               trigger: section,
@@ -132,13 +127,13 @@ export function Hero() {
               end: "+=100%",
               pin: true,
               pinSpacing: false,
-              scrub: 1,
+              scrub: true,
               anticipatePin: 1,
               invalidateOnRefresh: true,
             },
           });
 
-          // Animate the single fixed <Logo size={64} /> from the flex placeholder into #logo-dock
+          // Animate the single fixed <Logo size={64} /> into #logo-dock before Statement nears the navbar
           tl.fromTo(
             brandLogo,
             {
@@ -154,12 +149,12 @@ export function Hero() {
               transformOrigin: "left top",
               ease: "none",
               force3D: true,
-              duration: 1,
+              duration: 0.72,
             },
             0
           );
 
-          // Fade hero gradient out completely before Statement enters at 25%–90%
+          // Fade hero gradient out completely over the first 25% of scroll
           if (heroBg) {
             tl.fromTo(
               heroBg,
@@ -173,22 +168,10 @@ export function Hero() {
             );
           }
 
-          // Statement rises cleanly from below (100svh -> 0) over 25% -> 90% of the timeline
-          if (statementEl) {
-            tl.fromTo(
-              statementEl,
-              { y: () => window.innerHeight },
-              {
-                y: 0,
-                ease: "none",
-                force3D: true,
-                duration: 0.65,
-              },
-              0.25
-            );
-          }
+          // Keep total timeline progress mapped 0 -> 1 across the full hero pin distance
+          tl.set({}, {}, 1);
 
-          // Navbar background/border and CTA fade in over the last 40% as the logo arrives
+          // Navbar background/border and CTA finish fading in as the logo finishes docking
           if (navbarBackdrop) {
             tl.fromTo(
               navbarBackdrop,
@@ -196,9 +179,9 @@ export function Hero() {
               {
                 opacity: 1,
                 ease: "none",
-                duration: 0.4,
+                duration: 0.3,
               },
-              0.6
+              0.45
             );
           }
 
@@ -212,9 +195,9 @@ export function Hero() {
               {
                 autoAlpha: 1,
                 ease: "none",
-                duration: 0.4,
+                duration: 0.28,
               },
-              0.6
+              0.52
             );
           }
         });
