@@ -151,26 +151,32 @@ body {
   .animate-marquee-right {
     animation: none;
   }
+
+  .era-stage-fade,
+  .era-color-fade,
+  .era-rail-dot-active {
+    transition-duration: 150ms !important;
+  }
 }
 
-/* Smooth 800ms ease-in-out era cross-fade using CSS variables */
+/* Smooth 700ms era cross-fade using CSS variables (runs in parallel with slide timeline) */
 .era-stage-fade {
-  transition: background-color 800ms ease-in-out, color 800ms ease-in-out;
+  transition: background-color 700ms ease-in-out, color 700ms ease-in-out;
 }
 
 .era-color-fade {
   transition:
-    color 800ms ease-in-out,
-    background-color 800ms ease-in-out,
-    border-color 800ms ease-in-out,
-    -webkit-text-stroke-color 800ms ease-in-out;
+    color 700ms ease-in-out,
+    background-color 700ms ease-in-out,
+    border-color 700ms ease-in-out,
+    -webkit-text-stroke-color 700ms ease-in-out;
 }
 
 .era-rail-dot-active {
   transition:
-    left 420ms cubic-bezier(0.22, 1, 0.36, 1),
-    background-color 800ms ease-in-out,
-    border-color 800ms ease-in-out;
+    transform 300ms ease-out,
+    background-color 700ms ease-in-out,
+    border-color 700ms ease-in-out;
 }
 
 /* Shared Journey Slide Text Block (single source of truth for all 2011–2026 & intro slides) */
@@ -185,12 +191,14 @@ body {
 }
 
 .journey-headline {
+  width: 100%;
   margin: 0 0 15px 0;
   font-size: clamp(24px, 3vw, 44px);
   font-weight: 700;
   line-height: 1.08;
   letter-spacing: 1.25px;
   text-transform: uppercase;
+  text-align: center;
   color: var(--era-text);
   hyphens: none;
   overflow-wrap: normal;
@@ -199,11 +207,11 @@ body {
 
 .journey-tagline {
   margin: 0 0 20px 0;
-  font-family: var(--font-serif);
-  font-style: italic;
-  font-weight: 400;
-  font-size: clamp(20px, 2.6vw, 38px);
-  line-height: 1.25;
+  font-family: var(--font-lora), ui-serif, Georgia, serif;
+  font-style: normal;
+  font-weight: 700;
+  font-size: clamp(18px, 2.1vw, 30px);
+  line-height: 1.28;
   color: var(--era-accent-text);
 }
 
@@ -271,8 +279,8 @@ body {
   }
 
   .journey-tagline {
-    font-size: clamp(16px, 4.3vw, 22px);
-    line-height: 1.22;
+    font-size: clamp(15px, 3.9vw, 20px);
+    line-height: 1.25;
     margin-bottom: 12px;
   }
 

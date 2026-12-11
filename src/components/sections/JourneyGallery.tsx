@@ -11,7 +11,7 @@ import {
 import { gsap, ScrollTrigger } from "@/lib/gsap";
 import { SignatureStroke } from "@/components/ui/SignatureStroke";
 
-export const BASE_PIN_VH = 250;
+export const BASE_PIN_VH = 350;
 export const FINAL_HOLD_EXTRA_VH = 100;
 export const PIN_LENGTH = `+=${BASE_PIN_VH + FINAL_HOLD_EXTRA_VH}%`;
 export const JOURNEY_TIMELINE_SCALE =
@@ -25,7 +25,7 @@ interface CanvasKeyframe {
 }
 
 interface CanvasSlotConfig {
-  slot: "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I";
+  slot: "A" | "B" | "C" | "D" | "E" | "F" | "G" | "H" | "I" | "J" | "K" | "L";
   itemIndex: number;
   x: number;
   y: number;
@@ -37,16 +37,17 @@ interface CanvasSlotConfig {
   decorative?: boolean;
 }
 
-// Horizontal/2D pan completes at p = 1.0 (slot H + quote T2 dwell), followed by static hold before Companies enters
+// Horizontal/2D pan across all 12 year slots (2011–2026) completes at p = 1.0, followed by static hold before Companies enters
 const RAW_KEYFRAMES: readonly CanvasKeyframe[] = [
   { p: 0.0, x: 15.0, y: 14.0 },
-  { p: 0.165, x: 0.0, y: 0.0 },
-  { p: 0.321, x: -19.6, y: -9.5 },
-  { p: 0.463, x: -24.0, y: -9.5 }, // Slot C dwell start
-  { p: 0.564, x: -24.0, y: -9.5 }, // Slot C dwell end
-  { p: 0.692, x: -55.5, y: -9.5 },
-  { p: 0.897, x: -115.0, y: -20.5 }, // Slot H dwell start
-  { p: P_HORIZONTAL_END, x: -115.0, y: -20.5 }, // Slot H dwell end
+  { p: 0.12, x: 0.0, y: 0.0 },
+  { p: 0.23, x: -19.6, y: -9.5 },
+  { p: 0.33, x: -24.0, y: -9.5 }, // Slot C (2015) dwell start
+  { p: 0.4, x: -24.0, y: -9.5 }, // Slot C (2015) dwell end
+  { p: 0.56, x: -72.0, y: -11.0 },
+  { p: 0.72, x: -120.0, y: -13.0 },
+  { p: 0.9, x: -185.0, y: -18.5 }, // Slots K & L (2024–2026) dwell start
+  { p: P_HORIZONTAL_END, x: -185.0, y: -18.5 }, // Slots K & L dwell end
 ];
 
 const RAW_SLOTS: readonly CanvasSlotConfig[] = [
@@ -97,8 +98,19 @@ const RAW_SLOTS: readonly CanvasSlotConfig[] = [
   {
     slot: "E",
     itemIndex: 4,
-    x: 114.4,
-    y: 33.6,
+    x: 115.0,
+    y: 34.0,
+    w: 14.5,
+    aspectW: 160,
+    aspectH: 145,
+    muted: false,
+    accentBar: false,
+  },
+  {
+    slot: "F",
+    itemIndex: 5,
+    x: 138.0,
+    y: 15.0,
     w: 15.1,
     aspectW: 166,
     aspectH: 150,
@@ -106,49 +118,70 @@ const RAW_SLOTS: readonly CanvasSlotConfig[] = [
     accentBar: false,
   },
   {
-    slot: "F",
-    itemIndex: 5,
-    x: 136.9,
-    y: 41.3,
-    w: 10.2,
+    slot: "G",
+    itemIndex: 6,
+    x: 161.5,
+    y: 38.0,
+    w: 10.6,
     aspectW: 112,
     aspectH: 138,
     muted: false,
     accentBar: true,
   },
   {
-    slot: "G",
-    itemIndex: 6,
-    x: 147.1,
-    y: 18.1,
-    w: 9.8,
+    slot: "H",
+    itemIndex: 7,
+    x: 179.0,
+    y: 16.5,
+    w: 13.0,
     aspectW: 1,
     aspectH: 1,
     muted: true,
     accentBar: true,
   },
   {
-    slot: "H",
-    itemIndex: 7,
-    x: 164.5,
+    slot: "I",
+    itemIndex: 8,
+    x: 199.5,
+    y: 35.0,
+    w: 15.0,
+    aspectW: 165,
+    aspectH: 145,
+    muted: false,
+    accentBar: false,
+  },
+  {
+    slot: "J",
+    itemIndex: 9,
+    x: 222.5,
+    y: 15.5,
+    w: 13.0,
+    aspectW: 1,
+    aspectH: 1,
+    muted: true,
+    accentBar: true,
+  },
+  {
+    slot: "K",
+    itemIndex: 10,
+    x: 243.5,
     y: 15.1,
-    w: 29.0,
+    w: 27.0,
     aspectW: 1,
     aspectH: 1,
     muted: false,
     accentBar: false,
   },
   {
-    slot: "I",
-    itemIndex: 6,
-    x: 204.5,
-    y: 40.2,
-    w: 11.8,
-    aspectW: 1,
-    aspectH: 1,
-    muted: true,
-    accentBar: false,
-    decorative: true,
+    slot: "L",
+    itemIndex: 11,
+    x: 282.0,
+    y: 22.0,
+    w: 19.0,
+    aspectW: 4,
+    aspectH: 3,
+    muted: false,
+    accentBar: true,
   },
 ];
 
@@ -175,8 +208,8 @@ const CONFIG = {
     accentDelay: 0.35,
     accentDuration: 0.55,
   },
-  t1NormalFade: { start: 0.514, end: 0.585 },
-  t1EmphasisFade: { start: 0.59, end: 0.771 },
+  t1NormalFade: { start: 0.37, end: 0.43 },
+  t1EmphasisFade: { start: 0.435, end: 0.56 },
   get keyframes(): readonly CanvasKeyframe[] {
     return RAW_KEYFRAMES.map((kf) => ({
       p: kf.p,
@@ -193,7 +226,7 @@ const CONFIG = {
   textSlots: {
     heading: { x: -6 * 0.78, y: -2.5, w: 32, h: 16 },
     t1: { x: 68.2 * 0.78, y: 13.5, w: 15.9, h: 6.5, fontSizeU: 1.4 },
-    t2: { x: 164.5 * 0.78, y: 47.7, w: 27.7, h: 4.8 },
+    t2: { x: 243.5 * 0.78, y: 46.5, w: 27.7, h: 4.8 },
   },
   label: {
     offsetAboveU: 1.4,
@@ -774,7 +807,7 @@ function computeFittedLayouts(
     const headroomU = slot.decorative
       ? 0
       : CONFIG.label.headroomU + (slot.accentBar ? CONFIG.label.accentExtraU : 0);
-    const isLarge = slot.slot === "C" || slot.slot === "H";
+    const isLarge = slot.slot === "C" || slot.slot === "K";
     list.push(
       fitItem(
         `slot-${slot.slot}`,
@@ -2063,7 +2096,7 @@ export function JourneyGallery() {
               ref={canvasRef}
               className="absolute top-0 left-0 will-change-transform"
               style={{
-                width: "calc(210 * var(--u))",
+                width: "calc(255 * var(--u))",
                 height: "calc(120 * var(--u))",
               }}
             >
@@ -2098,7 +2131,7 @@ export function JourneyGallery() {
                 </p>
               </header>
 
-              {/* Photo Slots A..I */}
+              {/* Photo Slots A..L (2011–2026) */}
               {scaledSlots.map((slotCfg) => {
                 const item = siteContent.journey.items[slotCfg.itemIndex];
                 const isDecorative = Boolean(slotCfg.decorative);
@@ -2174,7 +2207,7 @@ export function JourneyGallery() {
                     {/* Visually hidden quote for screen readers (never renders overlapping hover tooltips) */}
                     {!isDecorative &&
                       slotCfg.slot !== "C" &&
-                      slotCfg.slot !== "H" && (
+                      slotCfg.slot !== "K" && (
                         <blockquote className="sr-only">
                           “{item.quote}”
                         </blockquote>
@@ -2359,7 +2392,7 @@ export function JourneyGallery() {
               className="pointer-events-none absolute left-[13px] top-3 bottom-4 w-[2px] rounded-full bg-[var(--color-navy)]/12"
             />
 
-            {siteContent.journey.items.slice(0, 8).map((item, idx) => {
+            {siteContent.journey.items.map((item, idx) => {
               const accent =
                 MOBILE_TIMELINE_ACCENTS[idx % MOBILE_TIMELINE_ACCENTS.length];
 
@@ -2519,7 +2552,7 @@ export function JourneyGallery() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-12 gap-y-12 md:gap-x-8 items-start">
-            {siteContent.journey.items.slice(0, 8).map((item, idx) => {
+            {siteContent.journey.items.map((item, idx) => {
               const sizeConfig = MOBILE_SIZE_CONFIG[item.size];
               const strokeColor =
                 SIGNATURE_COLORS[idx % SIGNATURE_COLORS.length];

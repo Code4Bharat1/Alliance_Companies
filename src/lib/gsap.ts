@@ -1,11 +1,12 @@
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
+import { Observer } from "gsap/Observer";
 
 let registered = false;
 
 export function ensureGsapRegistered() {
   if (typeof window !== "undefined" && !registered) {
-    gsap.registerPlugin(ScrollTrigger);
+    gsap.registerPlugin(ScrollTrigger, Observer);
     ScrollTrigger.config({ ignoreMobileResize: true });
     registered = true;
   }
@@ -18,4 +19,4 @@ export function prefersReducedMotion(): boolean {
 
 ensureGsapRegistered();
 
-export { gsap, ScrollTrigger };
+export { gsap, ScrollTrigger, Observer };

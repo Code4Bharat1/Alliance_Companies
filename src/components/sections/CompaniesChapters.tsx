@@ -1,8 +1,12 @@
 "use client";
 
 import { type CSSProperties, useEffect, useRef, useState } from "react";
-import { gsap, ScrollTrigger } from "@/lib/gsap";
-import { getLocomotiveScroll } from "@/lib/scroll";
+import { gsap, Observer, ScrollTrigger, prefersReducedMotion } from "@/lib/gsap";
+import {
+  getLocomotiveScroll,
+  isProgrammaticNavigation,
+  registerProgrammaticScrollHook,
+} from "@/lib/scroll";
 import {
   MilestoneHeading,
   MilestoneSubtitle,
@@ -17,8 +21,10 @@ import {
 } from "@/data/content";
 
 // ============================================================================
-// Tunable Era Timeline Configuration (<= 5 screens total pinned budget)
+// Tunable Era Timeline Configuration (One-scroll-one-slide Observer + Center Opening)
 // ============================================================================
+const FIXED_PIN_VH = 60;
+
 const CONFIG = {
   CONTENT_ENABLED: true,
   ENABLE_RAIL: true,
@@ -47,28 +53,24 @@ const CONFIG = {
     dotSizePx: 9,
   },
   timing: {
-    introHoldVh: 20, // Existing centered dwell after pin engages
-    moveLeftScrollVh: 60, // Existing move-left segment
-    yearStepVh: 15, // Base scroll window per slide
-    chapterTransitionVh: 14, // Extra dwell across chapter changes
+    introHoldVh: 20,
+    moveLeftScrollVh: 60,
+    yearStepVh: 15,
+    chapterTransitionVh: 14,
     breakVh: 38,
-    finaleVh: 40, // Final 2026 scene hold
-    exitReleaseVh: 20, // Footer entry release
+    finaleVh: 40,
+    exitReleaseVh: 20,
     moveEase: "power2.inOut",
-    fallInDurationSec: 0.36,
-    fallInStaggerSec: 0.045,
+    fallInDurationSec: 0.28,
+    fallInStaggerSec: 0.032,
     fallInTiltDeg: -8,
-    fallInEase: "back.out(1.4)",
-    fallOutDurationSec: 0.19,
+    fallInEase: "power2.out",
+    fallOutDurationSec: 0.18,
     fallOutTiltDeg: 6,
     fallOutEase: "power2.in",
-    wipeDurationSec: 0.7,
-    wipeReverseSec: 0.7,
-    itemSwapSec: 0.48,
-    statCountSec: 1.1,
   },
   snap: {
-    duration: { min: 0.3, max: 0.45 },
+    duration: { min: 0.25, max: 0.45 },
     delay: 0.04,
     inertia: false,
   },
@@ -130,13 +132,6 @@ const CONFIG = {
 
 const EDITORIAL_DISPLAY_FONT =
   "var(--font-editorial-display), ui-sans-serif, sans-serif";
-
-// Exact cubic-bezier(0.22, 1, 0.36, 1) ease-out curve for GSAP without extra plugins
-function cubicBezier22_1_36_1(x: number): number {
-  const t = Math.min(1, Math.max(0, x));
-  const inv = 1 - t;
-  return 1 - inv * inv * inv * (1 - 0.12 * t);
-}
 
 interface ResolvedEraPalette {
   bg: string;
@@ -389,7 +384,7 @@ function SlideTextBlock({
         {item.headline}
       </h4>
       <p className="journey-tagline eitem-tagline era-color-fade">
-        {item.tagline}
+        &ldquo;{item.tagline}&rdquo;
       </p>
       <div className="journey-proof-wrap eitem-proof">
         <span className="journey-proof era-color-fade">{item.proof}</span>
@@ -407,16 +402,6 @@ function SlideTextBlock({
       </ul>
     </div>
   );
-}
-
-interface YearSegmentSpec {
-  type: "year" | "break";
-  year: number;
-  chapterIdx: number;
-  itemIdx: number;
-  startVh: number;
-  endVh: number;
-  labelName: string;
 }
 
 function buildEraTimelinePlan() {
@@ -447,74 +432,19 @@ function buildEraTimelinePlan() {
     chapters[getChapterForItem(item)]?.theme ??
     "student-alliance";
 
-  // One canonical segment per slide (intros + 14 year milestones)
-  let cursorVh = CONFIG.timing.introHoldVh + CONFIG.timing.moveLeftScrollVh;
-  const segments: YearSegmentSpec[] = [];
-  let prevChapterIdx = 0;
-
-  for (let itemIdx = 0; itemIdx < items.length; itemIdx++) {
-    const item = items[itemIdx];
-    const yr = parseFourDigitYear(item?.year) ?? firstYearNum;
-    const chIdx = getChapterForItem(item);
-
-    const extraTransitionVh =
-      itemIdx > 0 && chIdx !== prevChapterIdx
-        ? CONFIG.timing.chapterTransitionVh
-        : 0;
-    const stepVh = CONFIG.timing.yearStepVh + extraTransitionVh;
-    const yStart = cursorVh;
-    const yEnd = cursorVh + stepVh;
-    segments.push({
-      type: "year",
-      year: yr,
-      chapterIdx: chIdx,
-      itemIdx,
-      startVh: yStart,
-      endVh: yEnd,
-      labelName: `year-${yr}-${itemIdx}`,
-    });
-    cursorVh = yEnd;
-    prevChapterIdx = chIdx;
-  }
-
-  const totalVh = cursorVh + CONFIG.timing.finaleVh;
-
-  // Progress bar ticks: 14 year milestones only (intro slides map to matching year tick)
-  const railTicks: { year: string; firstItemIdx: number }[] = [];
-  const itemToRailTickIdx: number[] = [];
-  const yearToTickIdx = new Map<string, number>();
-
-  items.forEach((item, idx) => {
-    if (item.type === "intro") return;
-    if (!yearToTickIdx.has(item.year)) {
-      const tIdx = railTicks.length;
-      yearToTickIdx.set(item.year, tIdx);
-      railTicks.push({ year: item.year, firstItemIdx: idx });
-    }
-  });
-
-  items.forEach((item, idx) => {
-    const mapped = yearToTickIdx.get(item.year);
-    itemToRailTickIdx[idx] = mapped ?? 0;
-  });
-
   return {
     items,
     companiesMap,
     firstYearNum,
     firstYearStr: String(firstYearNum),
-    segments,
-    railTicks,
-    itemToRailTickIdx,
     getThemeForItem,
-    totalVh,
   };
 }
 
 const PLAN = buildEraTimelinePlan();
-export const COMPANIES_PIN_LENGTH = `+=${PLAN.totalVh}%`;
+export const COMPANIES_PIN_LENGTH = `+=${FIXED_PIN_VH}%`;
 export const TOTAL_COMPANIES_PIN_SCREENS = Number(
-  (PLAN.totalVh / 100).toFixed(2)
+  (FIXED_PIN_VH / 100).toFixed(2)
 );
 
 export function CompaniesChapters() {
@@ -528,36 +458,34 @@ export function CompaniesChapters() {
   const rightSlotRef = useRef<HTMLDivElement | null>(null);
   const rightItemsRef = useRef<HTMLDivElement | null>(null);
   const railFillRef = useRef<HTMLDivElement | null>(null);
-  const railDotRef = useRef<HTMLSpanElement | null>(null);
   const mobileYearReserveRef = useRef<HTMLDivElement | null>(null);
   const mobileFooterFadeRef = useRef<HTMLDivElement | null>(null);
 
-  const pinStRef = useRef<ScrollTrigger | null>(null);
-  const labelProgressMapRef = useRef<Map<number, number>>(new Map());
+  const currentIndexRef = useRef<number>(-1);
   const goToSlideRef = useRef<((targetIdx: number) => void) | null>(null);
-  const hasOpeningPulsedRef = useRef(false);
 
   const [reducedMotion, setReducedMotion] = useState(false);
   const [fontsLoaded, setFontsLoaded] = useState(false);
-  const [activeSlideIdx, setActiveSlideIdx] = useState<number>(0);
+  const [currentIndex, setCurrentIndex] = useState<number>(-1);
 
   const {
     items,
     companiesMap,
     firstYearNum,
     firstYearStr,
-    segments,
-    railTicks,
-    itemToRailTickIdx,
     getThemeForItem,
-    totalVh,
   } = PLAN;
 
+  const isSectionActive = currentIndex >= 0;
+  const activeSlideIdx = Math.max(0, Math.min(items.length - 1, currentIndex));
   const activeSlide: TimelineItem | undefined = items[activeSlideIdx] ?? items[0];
-  const announcedYear =
-    activeSlide?.year ?? firstYearStr;
+  const liveAnnouncement = isSectionActive
+    ? `Milestone ${activeSlideIdx + 1} of ${items.length}: ${
+        activeSlide?.label ?? activeSlide?.year ?? firstYearStr
+      }`
+    : "";
   const leftIntroCaption =
-    activeSlide?.type === "intro"
+    isSectionActive && activeSlide?.type === "intro"
       ? activeSlide.eraLabel || activeSlide.headline
       : "";
 
@@ -967,120 +895,97 @@ export function CompaniesChapters() {
           });
         }
 
-        // Reversible Entry animation at "top 60%"
-        const headerLines = gsap.utils.toArray<HTMLElement>(
-          ".entry-header-line",
-          headerEl
+        const headerExpand = headerEl.querySelector<HTMLElement>(
+          ".entry-header-expand"
+        );
+        const yearOpenExpand = yearMove.querySelector<HTMLElement>(
+          ".open-year-expand"
         );
         const openLabelEl =
           yearMove.querySelector<HTMLElement>(".open-year-label");
-        const pulseEl = innerStage.querySelector<HTMLElement>(".open-ring-pulse");
 
-        gsap.set(headerLines, { yPercent: reducedMotion ? 0 : 110, opacity: reducedMotion ? 0 : 1, force3D: true });
-        gsap.set(enterDigits, {
-          yPercent: reducedMotion ? 0 : 110,
-          scale: reducedMotion ? 1 : 0.96,
-          opacity: reducedMotion ? 0 : 1,
-          force3D: true,
-        });
-        if (openLabelEl) {
-          gsap.set(openLabelEl, {
-            opacity: 0,
-            y: reducedMotion ? 0 : 12,
-            force3D: true,
-          });
-        }
-        if (pulseEl) {
-          gsap.set(pulseEl, {
-            xPercent: -50,
-            y: () => startCenterY,
-            yPercent: -50,
-            scale: CONFIG.opening.entrance.pulseStartScale,
-            opacity: 0,
-            transformOrigin: "center center",
-            force3D: true,
-          });
-        }
-
-        const entranceTl = gsap.timeline({ paused: true });
-        if (headerLines.length) {
-          entranceTl.to(
-            headerLines,
-            {
-              yPercent: 0,
-              opacity: 1,
-              duration: reducedMotion ? 0.25 : CONFIG.opening.entrance.headerDuration,
-              stagger: reducedMotion ? 0 : CONFIG.opening.entrance.headerStagger,
-              ease: CONFIG.opening.entrance.headerEase,
-              force3D: true,
-            },
-            0
-          );
-        }
-        if (openLabelEl) {
-          entranceTl.to(
-            openLabelEl,
-            {
-              opacity: 1,
-              y: 0,
-              duration: reducedMotion ? 0.22 : 0.6,
-              ease: "power3.out",
-              force3D: true,
-            },
-            0.08
-          );
-        }
-        entranceTl.to(
-          enterDigits,
-          {
-            yPercent: 0,
-            scale: 1,
-            opacity: 1,
-            duration: reducedMotion ? 0.25 : CONFIG.opening.entrance.digitDuration,
-            stagger: reducedMotion ? 0 : CONFIG.opening.entrance.digitStagger,
-            ease: CONFIG.opening.entrance.digitEase,
-            force3D: true,
-          },
-          0.04
-        );
-
-        ScrollTrigger.create({
-          id: isMobileLayout
-            ? "companies-entry-reveal-mobile"
-            : "companies-entry-reveal",
-          trigger: sheet,
-          start: CONFIG.opening.entrance.triggerStart,
-          onEnter: () => {
-            entranceTl.play();
-            if (!reducedMotion && pulseEl && !hasOpeningPulsedRef.current) {
-              hasOpeningPulsedRef.current = true;
-              gsap.fromTo(
-                pulseEl,
-                {
-                  scale: CONFIG.opening.entrance.pulseStartScale,
-                  opacity: CONFIG.opening.entrance.pulseStartOpacity,
+        // Pre-pin Center Opening Animation: expands smoothly from middle as section enters viewport
+        if (!reducedMotion) {
+          if (headerExpand) {
+            gsap.fromTo(
+              headerExpand,
+              {
+                scale: 0.82,
+                y: 20,
+                opacity: 0,
+                transformOrigin: "center center",
+                force3D: true,
+              },
+              {
+                scale: 1,
+                y: 0,
+                opacity: 1,
+                ease: "power2.out",
+                force3D: true,
+                scrollTrigger: {
+                  id: isMobileLayout
+                    ? "companies-entry-header-mobile"
+                    : "companies-entry-header",
+                  trigger: sheet,
+                  start: "top 92%",
+                  end: () => `top ${getNavHeightPx()}px`,
+                  scrub: 0.5,
+                  invalidateOnRefresh: true,
                 },
-                {
-                  scale: CONFIG.opening.entrance.pulseEndScale,
-                  opacity: 0,
-                  duration: CONFIG.opening.entrance.pulseDuration,
-                  ease: "power2.out",
-                  force3D: true,
-                }
-              );
-            }
-          },
-          onLeaveBack: () => {
-            setColWrapsOverflow("hidden");
-            entranceTl.reverse();
-          },
-        });
+              }
+            );
+          }
+          if (yearOpenExpand) {
+            gsap.fromTo(
+              yearOpenExpand,
+              {
+                scale: 0.64,
+                opacity: 0.15,
+                transformOrigin: "center center",
+                force3D: true,
+              },
+              {
+                scale: 1,
+                opacity: 1,
+                ease: "power2.out",
+                force3D: true,
+                scrollTrigger: {
+                  id: isMobileLayout
+                    ? "companies-entry-year-mobile"
+                    : "companies-entry-year",
+                  trigger: sheet,
+                  start: "top 90%",
+                  end: () => `top ${getNavHeightPx()}px`,
+                  scrub: 0.5,
+                  invalidateOnRefresh: true,
+                },
+              }
+            );
+          }
+        } else {
+          if (headerExpand) {
+            gsap.set(headerExpand, { scale: 1, y: 0, opacity: 1 });
+          }
+          if (yearOpenExpand) {
+            gsap.set(yearOpenExpand, { scale: 1, opacity: 1 });
+          }
+        }
+
+        if (openLabelEl) {
+          gsap.set(openLabelEl, { opacity: 1, y: 0, force3D: true });
+        }
+
+        const enterY = reducedMotion ? 0 : isMobileLayout ? 40 : 56;
+        const exitY = reducedMotion ? 0 : isMobileLayout ? 36 : 52;
+        const enterX = reducedMotion ? 0 : isMobileLayout ? 20 : 34;
+        const enterScale = reducedMotion ? 1 : 0.92;
+        const exitScale = reducedMotion ? 1 : 0.86;
 
         // Initialize ALL item cards strictly hidden
         const enforceExclusiveVisibility = (activeItem: number) => {
           gsap.killTweensOf(yearMove, "autoAlpha,opacity");
           gsap.set(yearMove, { autoAlpha: 1 });
-          gsap.set(yearDigits, { scale: 1, opacity: 1 });
+          gsap.set(yearDigits, { x: 0, scale: 1, opacity: 1 });
 
           items.forEach((_, idx) => {
             const card = rightItems.querySelector<HTMLElement>(
@@ -1098,6 +1003,9 @@ export function CompaniesChapters() {
               gsap.set(card, {
                 autoAlpha: 1,
                 opacity: 1,
+                x: 0,
+                y: 0,
+                scale: 1,
                 visibility: "visible",
                 pointerEvents: "auto",
               });
@@ -1114,6 +1022,9 @@ export function CompaniesChapters() {
               gsap.set(card, {
                 autoAlpha: 0,
                 opacity: 0,
+                x: 0,
+                y: 0,
+                scale: 1,
                 visibility: "hidden",
                 pointerEvents: "none",
               });
@@ -1132,7 +1043,7 @@ export function CompaniesChapters() {
 
         enforceExclusiveVisibility(-1);
 
-        const maxRailTicksCount = Math.max(1, railTicks.length - 1);
+        const maxRailCount = Math.max(1, items.length - 1);
         if (CONFIG.ENABLE_RAIL && railFillRef.current) {
           gsap.set(railFillRef.current, {
             scaleX: 0,
@@ -1140,593 +1051,7 @@ export function CompaniesChapters() {
             force3D: true,
           });
         }
-        if (CONFIG.ENABLE_RAIL && railDotRef.current) {
-          railDotRef.current.style.left = "0%";
-        }
 
-        // Track current active states for time-based transitions (reverse-safe)
-        let currEraThemeKey: EraThemeKey = getThemeForItem(items[0]);
-        let currItemIdx = -1;
-        let introSettled = false;
-
-        // Unified slide switcher: year zoom + falling digits + era colour cross-fade + ring pulse + Step 2 staggered content sequence + progress rail
-        const activateMilestone = (targetIdx: number, reverse = false) => {
-          if (targetIdx === currItemIdx) return;
-
-          if (activeMilestoneTl) {
-            activeMilestoneTl.kill();
-            activeMilestoneTl = null;
-          }
-
-          const oldIdx = currItemIdx;
-          currItemIdx = targetIdx;
-
-          const activeItem = targetIdx >= 0 ? items[targetIdx] : undefined;
-          const targetYear = activeItem
-            ? (parseFourDigitYear(activeItem.year) ?? firstYearNum)
-            : firstYearNum;
-          const nextStr = String(targetYear).padStart(4, "0");
-          const prevStr = currentYearStr;
-          currentYearStr = nextStr;
-
-          setActiveSlideIdx(Math.max(0, targetIdx));
-
-          // Update progress fill & gliding dot smoothly (300-500ms ease)
-          if (CONFIG.ENABLE_RAIL) {
-            const activeTick =
-              targetIdx >= 0 ? (itemToRailTickIdx[targetIdx] ?? 0) : 0;
-            const frac = activeTick / maxRailTicksCount;
-            if (railFillRef.current) {
-              gsap.to(railFillRef.current, {
-                scaleX: frac,
-                duration: reducedMotion ? 0.18 : 0.42,
-                ease: "power2.out",
-                overwrite: "auto",
-                force3D: true,
-              });
-            }
-            if (railDotRef.current) {
-              railDotRef.current.style.left = `${(frac * 100).toFixed(4)}%`;
-            }
-          }
-
-          // Clean up ALL running digit tweens first so old & new digits never overlap
-          const changedCols: number[] = [];
-          for (let c = 0; c < 4; c++) {
-            const outEl = outDigits[c];
-            const inEl = inDigits[c];
-            if (outEl) {
-              gsap.killTweensOf(outEl);
-              outEl.textContent = "";
-              gsap.set(outEl, { opacity: 0, y: 0, rotation: 0 });
-            }
-            if (inEl) {
-              gsap.killTweensOf(inEl);
-            }
-            if (nextStr[c] !== prevStr[c]) {
-              changedCols.push(c);
-            } else if (inEl) {
-              const cellEl = odoCells[c];
-              if (cellEl) cellEl.textContent = nextStr[c];
-              inEl.textContent = nextStr[c];
-              inEl.dataset.digit = nextStr[c];
-              gsap.set(inEl, { opacity: 1, y: 0, rotation: 0 });
-            }
-          }
-
-          items.forEach((_, idx) => {
-            if (idx !== oldIdx && idx !== targetIdx) {
-              const strayCard = rightItems.querySelector<HTMLElement>(
-                `[data-era-year-item="${idx}"]`
-              );
-              if (strayCard) {
-                const { allTargets } = getSlideElements(strayCard);
-                gsap.killTweensOf([strayCard, ...allTargets]);
-                gsap.set(strayCard, {
-                  autoAlpha: 0,
-                  opacity: 0,
-                  visibility: "hidden",
-                  pointerEvents: "none",
-                });
-                if (allTargets.length) {
-                  gsap.set(allTargets, {
-                    x: 0,
-                    y: 0,
-                    scale: 1,
-                    opacity: 0,
-                    clearProps: "willChange",
-                  });
-                }
-              }
-            }
-          });
-
-          const targetThemeKey = getThemeForItem(activeItem);
-          const eraChanged = targetThemeKey !== currEraThemeKey;
-
-          // Cross-fade background & text/accent CSS variables only when era changes (800ms ease-in-out)
-          transitionEraWash(targetThemeKey);
-
-          const reduceMotionNow =
-            reducedMotion ||
-            window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-          // Restored background shapes / ring pulse & contour shift on slide / era transitions
-          if (!reduceMotionNow) {
-            if (eraChanged && pulseEl && targetIdx >= 0) {
-              gsap.fromTo(
-                pulseEl,
-                {
-                  x: isMobileLayout ? 0 : -window.innerWidth * 0.24,
-                  y: isMobileLayout ? leftCenterY : startCenterY,
-                  scale: 0.72,
-                  opacity: 0.34,
-                },
-                {
-                  scale: 1.38,
-                  opacity: 0,
-                  duration: 0.85,
-                  ease: "power2.out",
-                  overwrite: "auto",
-                  force3D: true,
-                }
-              );
-            }
-            if (topoLayer && targetIdx >= 0) {
-              const fracPos = targetIdx / Math.max(1, items.length - 1);
-              gsap.to(topoLayer, {
-                xPercent: -fracPos * 3.5,
-                scale: 1 + fracPos * 0.04,
-                duration: 0.85,
-                ease: "sine.out",
-                overwrite: "auto",
-                force3D: true,
-              });
-            }
-          }
-
-          if (mobileFooterFadeRef.current && isMobileLayout) {
-            const showFooterFade = targetIdx === items.length - 1;
-            gsap.to(mobileFooterFadeRef.current, {
-              autoAlpha: showFooterFade ? 1 : 0,
-              duration: 0.35,
-              ease: "power2.out",
-              overwrite: "auto",
-            });
-          }
-
-          const sharedTl = gsap.timeline();
-          activeMilestoneTl = sharedTl;
-
-          gsap.killTweensOf(yearMove, "autoAlpha,opacity");
-          gsap.killTweensOf(yearDigits);
-          if (reduceMotionNow) {
-            gsap.set(yearMove, { autoAlpha: 1 });
-          } else {
-            sharedTl.to(
-              yearMove,
-              { autoAlpha: 1, duration: 0.24, ease: "power2.out" },
-              0.02
-            );
-          }
-
-          // 1. Falling digits animation + Year Digits zoom in (scale 0.88 -> 1, 780ms ease-out)
-          if (changedCols.length) {
-            if (reduceMotionNow) {
-              changedCols.forEach((c) => {
-                const inEl = inDigits[c];
-                const cellEl = odoCells[c];
-                if (cellEl) cellEl.textContent = nextStr[c];
-                if (inEl) {
-                  inEl.textContent = nextStr[c];
-                  inEl.dataset.digit = nextStr[c];
-                  gsap.set(inEl, { opacity: 1, y: 0, rotation: 0 });
-                }
-              });
-            } else {
-              setColWrapsOverflow("visible");
-              const dropDist = Math.max(44, Math.round(cellHeightPx * 0.62));
-              changedCols.forEach((c, staggerIdx) => {
-                const outEl = outDigits[c];
-                const inEl = inDigits[c];
-                const staggerDelay = staggerIdx * CONFIG.timing.fallInStaggerSec;
-
-                if (outEl) {
-                  outEl.textContent = prevStr[c];
-                  sharedTl.fromTo(
-                    outEl,
-                    { y: 0, rotation: 0, opacity: 1 },
-                    {
-                      y: dropDist,
-                      rotation: CONFIG.timing.fallOutTiltDeg,
-                      opacity: 0,
-                      duration: CONFIG.timing.fallOutDurationSec,
-                      ease: CONFIG.timing.fallOutEase,
-                      force3D: true,
-                      onComplete: () => {
-                        outEl.textContent = "";
-                        gsap.set(outEl, { y: 0, rotation: 0, opacity: 0 });
-                      },
-                    },
-                    staggerDelay
-                  );
-                }
-
-                const cellEl = odoCells[c];
-                if (cellEl) {
-                  cellEl.textContent = nextStr[c];
-                }
-                if (inEl) {
-                  inEl.textContent = nextStr[c];
-                  inEl.dataset.digit = nextStr[c];
-                  sharedTl.fromTo(
-                    inEl,
-                    {
-                      y: -dropDist,
-                      rotation: CONFIG.timing.fallInTiltDeg,
-                      opacity: 0,
-                    },
-                    {
-                      y: 0,
-                      rotation: 0,
-                      opacity: 1,
-                      duration: CONFIG.timing.fallInDurationSec,
-                      ease: CONFIG.timing.fallInEase,
-                      force3D: true,
-                    },
-                    staggerDelay + 0.05
-                  );
-                }
-              });
-            }
-          }
-
-          if (targetIdx >= 0) {
-            if (reduceMotionNow) {
-              sharedTl.fromTo(
-                yearDigits,
-                { opacity: 0.4, scale: 1 },
-                { opacity: 1, scale: 1, duration: 0.24, ease: "power1.out" },
-                0
-              );
-            } else {
-              sharedTl.fromTo(
-                yearDigits,
-                { scale: 0.88, opacity: 0.25, willChange: "transform, opacity" },
-                {
-                  scale: 1,
-                  opacity: 1,
-                  duration: 0.78,
-                  ease: cubicBezier22_1_36_1,
-                  force3D: true,
-                  onComplete: () => {
-                    gsap.set(yearDigits, { clearProps: "willChange" });
-                  },
-                },
-                0.04
-              );
-            }
-          }
-
-          // 2. Outgoing card exit FIRST (320ms, fades out + moves slightly left 24px before incoming starts)
-          if (oldIdx >= 0) {
-            const oldCard = rightItems.querySelector<HTMLElement>(
-              `[data-era-year-item="${oldIdx}"]`
-            );
-            if (oldCard) {
-              const { allTargets: oldTargets } = getSlideElements(oldCard);
-              gsap.killTweensOf([oldCard, ...oldTargets]);
-
-              if (reduceMotionNow) {
-                sharedTl
-                  .to(oldCard, { autoAlpha: 0, duration: 0.2 }, 0)
-                  .set(
-                    oldCard,
-                    { visibility: "hidden", pointerEvents: "none" },
-                    0.2
-                  );
-              } else {
-                if (oldTargets.length) {
-                  gsap.set(oldTargets, { willChange: "transform, opacity" });
-                  sharedTl.to(
-                    oldTargets,
-                    {
-                      x: reverse ? 24 : -24,
-                      opacity: 0,
-                      duration: 0.32,
-                      ease: "power2.in",
-                      force3D: true,
-                      onComplete: () => {
-                        gsap.set(oldTargets, {
-                          x: 0,
-                          y: 0,
-                          scale: 1,
-                          clearProps: "willChange",
-                        });
-                      },
-                    },
-                    0
-                  );
-                }
-                sharedTl
-                  .to(oldCard, { autoAlpha: 0, duration: 0.32 }, 0)
-                  .set(
-                    oldCard,
-                    { visibility: "hidden", pointerEvents: "none" },
-                    0.32
-                  );
-              }
-            }
-          }
-
-          // 3. Incoming card enter AFTER outgoing exit (so two slides never show text at the same time)
-          if (targetIdx >= 0) {
-            const newCard = rightItems.querySelector<HTMLElement>(
-              `[data-era-year-item="${targetIdx}"]`
-            );
-            if (newCard) {
-              if (isMobileLayout) {
-                newCard.style.top = `${mobileItemTops.get(targetIdx) ?? 0}px`;
-                newCard.style.bottom = "4px";
-              }
-              const {
-                headerEls,
-                taglineEl,
-                proofEl,
-                pointEls,
-                footerEl,
-                footerCols,
-                allTargets,
-              } = getSlideElements(newCard);
-              gsap.killTweensOf([newCard, ...allTargets]);
-
-              const enterBase = oldIdx >= 0 ? (reduceMotionNow ? 0.2 : 0.33) : 0.04;
-
-              sharedTl.set(
-                allTargets,
-                {
-                  opacity: 0,
-                  x: 0,
-                  y: 0,
-                  scale: 1,
-                  willChange: "transform, opacity",
-                },
-                0
-              );
-              sharedTl.set(
-                newCard,
-                {
-                  autoAlpha: 1,
-                  opacity: 1,
-                  visibility: "visible",
-                  pointerEvents: "auto",
-                },
-                enterBase
-              );
-
-              if (reduceMotionNow) {
-                if (allTargets.length) {
-                  sharedTl.fromTo(
-                    allTargets,
-                    { opacity: 0 },
-                    {
-                      opacity: 1,
-                      duration: 0.24,
-                      stagger: 0.04,
-                      ease: "power1.out",
-                      onComplete: () => {
-                        gsap.set(allTargets, { clearProps: "willChange" });
-                      },
-                    },
-                    enterBase
-                  );
-                }
-              } else {
-                const enterX = reverse ? -40 : 40;
-                // Step 2.2: Headline (slide from right 40px -> 0, 600ms)
-                if (headerEls.length) {
-                  sharedTl.fromTo(
-                    headerEls,
-                    { x: enterX, y: 0, opacity: 0 },
-                    {
-                      x: 0,
-                      opacity: 1,
-                      duration: 0.6,
-                      ease: cubicBezier22_1_36_1,
-                      force3D: true,
-                      onComplete: () => {
-                        gsap.set(headerEls, { clearProps: "willChange" });
-                      },
-                    },
-                    enterBase
-                  );
-                }
-                // Step 2.3: Tagline (slide from right, 120ms after headline)
-                if (taglineEl) {
-                  sharedTl.fromTo(
-                    taglineEl,
-                    { x: enterX, y: 0, opacity: 0 },
-                    {
-                      x: 0,
-                      opacity: 1,
-                      duration: 0.6,
-                      ease: cubicBezier22_1_36_1,
-                      force3D: true,
-                      onComplete: () => {
-                        gsap.set(taglineEl, { clearProps: "willChange" });
-                      },
-                    },
-                    enterBase + 0.12
-                  );
-                }
-                // Step 2.4: Proof pill (slide in with scale 0.95 -> 1, 120ms later)
-                if (proofEl) {
-                  sharedTl.fromTo(
-                    proofEl,
-                    { x: reverse ? -24 : 24, scale: 0.95, opacity: 0 },
-                    {
-                      x: 0,
-                      scale: 1,
-                      opacity: 1,
-                      duration: 0.55,
-                      ease: cubicBezier22_1_36_1,
-                      force3D: true,
-                      onComplete: () => {
-                        gsap.set(proofEl, { clearProps: "willChange" });
-                      },
-                    },
-                    enterBase + 0.24
-                  );
-                }
-                // Step 2.5: Points (y 16px -> 0, 100ms apart)
-                if (pointEls.length) {
-                  sharedTl.fromTo(
-                    pointEls,
-                    { x: 0, y: 16, opacity: 0 },
-                    {
-                      y: 0,
-                      opacity: 1,
-                      duration: 0.48,
-                      stagger: 0.1,
-                      ease: cubicBezier22_1_36_1,
-                      force3D: true,
-                      onComplete: () => {
-                        gsap.set(pointEls, { clearProps: "willChange" });
-                      },
-                    },
-                    enterBase + 0.34
-                  );
-                }
-                // Step 2.6: Footer logos & links last (fade & rise, left to right, stagger 95ms)
-                if (footerEl) {
-                  const footerAt =
-                    enterBase + 0.34 + Math.max(1, pointEls.length) * 0.1;
-                  sharedTl.fromTo(
-                    footerEl,
-                    { x: 0, y: 0, opacity: 0 },
-                    {
-                      y: 0,
-                      opacity: 1,
-                      duration: 0.32,
-                      ease: "power2.out",
-                      onComplete: () => {
-                        gsap.set(footerEl, { clearProps: "willChange" });
-                      },
-                    },
-                    footerAt
-                  );
-                  if (footerCols.length) {
-                    sharedTl.fromTo(
-                      footerCols,
-                      { x: 0, y: 14, opacity: 0 },
-                      {
-                        y: 0,
-                        opacity: 1,
-                        duration: 0.46,
-                        stagger: 0.095,
-                        ease: cubicBezier22_1_36_1,
-                        force3D: true,
-                        onComplete: () => {
-                          gsap.set(footerCols, { clearProps: "willChange" });
-                        },
-                      },
-                      footerAt + 0.02
-                    );
-                  }
-                }
-              }
-            }
-          }
-
-          assertVisibleOdometerYear(targetYear);
-        };
-
-        const transitionEraWash = (targetThemeKey: EraThemeKey) => {
-          if (targetThemeKey === currEraThemeKey) return;
-          currEraThemeKey = targetThemeKey;
-          applyEraCssVars(targetThemeKey);
-        };
-
-        // Build single scrubbed master timeline (<= 5 screens)
-        const tl = gsap.timeline({
-          defaults: { ease: "none" },
-        });
-
-        const introHoldEndP = CONFIG.timing.introHoldVh / totalVh;
-        const moveLeftDurP = CONFIG.timing.moveLeftScrollVh / totalVh;
-        const introTotalEndP = introHoldEndP + moveLeftDurP;
-
-        tl.addLabel("start", 0);
-
-        // Segment A: 20vh introHold, then 60vh move (header leaves first 40%, year docks)
-        tl.to(
-          headerEl,
-          {
-            yPercent: -120,
-            opacity: 0,
-            duration: moveLeftDurP * CONFIG.header.slideOutFracOfMoveLeft,
-            ease: CONFIG.header.slideOutEase,
-            force3D: true,
-          },
-          introHoldEndP
-        ).to(
-          yearMove,
-          {
-            x: () => dockedX,
-            y: () => leftCenterY,
-            scale: () => targetScale,
-            duration: moveLeftDurP,
-            ease: CONFIG.timing.moveEase,
-            force3D: true,
-          },
-          introHoldEndP
-        );
-        if (isMobileLayout && openLabelEl) {
-          tl.to(
-            openLabelEl,
-            {
-              opacity: 0,
-              duration: moveLeftDurP * 0.45,
-              ease: "power2.out",
-            },
-            introHoldEndP
-          );
-        }
-
-        // Subtle scrubbed contour parallax across the pinned sequence
-        if (topoLayer && !reducedMotion) {
-          tl.fromTo(
-            topoLayer,
-            { yPercent: 0 },
-            { yPercent: -14, duration: 1.0, ease: "none", force3D: true },
-            0
-          );
-        }
-
-        // Build per-milestone snap targets & label map on single pinned timeline
-        const newLabelProgressMap = new Map<number, number>();
-        const snapPoints: number[] = [];
-
-        segments.forEach((seg) => {
-          const startP = seg.startVh / totalVh;
-          const endP = seg.endVh / totalVh;
-          const durP = Math.max(0.001, endP - startP);
-          const settleP = startP + durP * 0.45;
-
-          if (seg.type === "year") {
-            newLabelProgressMap.set(seg.itemIdx, settleP);
-            snapPoints.push(settleP);
-            tl.addLabel(seg.labelName, settleP);
-          }
-        });
-
-        labelProgressMapRef.current = newLabelProgressMap;
-
-        // Final hold
-        tl.set({}, {}, 1.0);
-        tl.addLabel("end", 1.0);
-
-        // Dev-only assertion confirming rendered year digits match target milestone year
         const assertVisibleOdometerYear = (expectedYear: number) => {
           if (process.env.NODE_ENV !== "development") return;
           const chars = inDigits.map((el) => el?.dataset.digit ?? "?");
@@ -1739,282 +1064,825 @@ export function CompaniesChapters() {
           }
         };
 
-        let desiredMilestoneIdx = -1;
-        let lockUntil = 0;
-        let lastWheelTs = 0;
-        let wheelGestureActive = false;
-        let prevAbsDelta = 0;
-        let touchStartY = 0;
-        let touchStartX = 0;
-        let touchDeckActive = false;
-        let thumbSnapTimer: number | null = null;
+        // Single source of truth for one-scroll-one-slide Observer state
+        let currEraThemeKey: EraThemeKey = getThemeForItem(items[0]);
+        let currIdx = -1;
+        let isAnimating = false;
+        let isObserverActive = false;
+        let isReleasing = false;
+        let isDocked = false;
+        let st: ScrollTrigger | null = null;
+        let observer: Observer | null = null;
+        let cooldownCall: gsap.core.Tween | null = null;
+        let releaseTimer: number | null = null;
 
-        const clearThumbSnapTimer = () => {
-          if (thumbSnapTimer !== null) {
-            window.clearTimeout(thumbSnapTimer);
-            thumbSnapTimer = null;
+        const allCardNodes = gsap.utils.toArray<HTMLElement>(
+          "[data-era-year-item]",
+          rightItems
+        );
+        const allCardTargetsList = allCardNodes.flatMap(
+          (card) => getSlideElements(card).allTargets
+        );
+
+        const killAllRunningTweens = () => {
+          if (activeMilestoneTl) {
+            activeMilestoneTl.kill();
+            activeMilestoneTl = null;
           }
+          if (cooldownCall) {
+            cooldownCall.kill();
+            cooldownCall = null;
+          }
+          gsap.killTweensOf([
+            headerEl,
+            yearMove,
+            yearDigits,
+            railFillRef.current,
+            topoLayer,
+            mobileFooterFadeRef.current,
+            ...inDigits,
+            ...outDigits,
+            ...allCardNodes,
+            ...allCardTargetsList,
+          ]);
         };
 
-        let st: ScrollTrigger | null = null;
+        const transitionEraWash = (targetThemeKey: EraThemeKey) => {
+          if (targetThemeKey === currEraThemeKey) return;
+          currEraThemeKey = targetThemeKey;
+          applyEraCssVars(targetThemeKey);
+        };
 
-        const scrollWindowTo = (targetY: number, durationSec: number) => {
+        const enableObserver = () => {
+          if (isObserverActive) return;
+          isObserverActive = true;
+          document.body.setAttribute("data-lenis-prevent", "true");
           const loco = getLocomotiveScroll();
           if (loco) {
+            loco.stop();
+            loco.start();
+          }
+          observer?.enable();
+        };
+
+        const disableObserver = () => {
+          isObserverActive = false;
+          document.body.removeAttribute("data-lenis-prevent");
+          observer?.disable();
+        };
+
+        const scrollWindowTo = (targetY: number, durationSec: number) => {
+          const reduceNow = reducedMotion || prefersReducedMotion();
+          const loco = getLocomotiveScroll();
+          if (loco && !reduceNow) {
             loco.scrollTo(targetY, {
-              duration: reducedMotion ? 0 : durationSec,
-              immediate: reducedMotion || durationSec === 0,
+              duration: durationSec,
+              immediate: durationSec === 0,
               lock: true,
+              force: true,
             });
           } else {
             window.scrollTo({
               top: targetY,
-              behavior: reducedMotion || durationSec === 0 ? "auto" : "smooth",
+              behavior: reduceNow || durationSec === 0 ? "auto" : "smooth",
             });
           }
         };
 
-        const getSlideScrollY = (idx: number): number => {
-          const p = labelProgressMapRef.current.get(idx) ?? introTotalEndP;
-          if (!st) return window.scrollY;
-          return st.start + (st.end - st.start) * p;
-        };
-
-        const isDeckPinned = (): boolean => {
-          if (!st) return false;
-          const y = window.scrollY;
-          return y >= st.start - 6 && y <= st.end + 6;
-        };
-
-        const navigateToSlide = (targetIdx: number, reverseHint?: boolean) => {
-          const clampedIdx = Math.max(0, Math.min(items.length - 1, targetIdx));
-          const now = performance.now();
-          lockUntil = now + (reducedMotion ? 320 : 980);
-          clearThumbSnapTimer();
-
-          if (entranceTl.progress() < 1) {
-            entranceTl.progress(1);
-          }
-          setColWrapsOverflow("visible");
-          introSettled = true;
-
-          const isRev =
-            reverseHint !== undefined ? reverseHint : clampedIdx < currItemIdx;
-          desiredMilestoneIdx = clampedIdx;
-          activateMilestone(clampedIdx, isRev);
-
-          scrollWindowTo(getSlideScrollY(clampedIdx), 0.72);
-        };
-
-        const exitDeck = (dir: -1 | 1) => {
-          clearThumbSnapTimer();
-          lockUntil = performance.now() + (reducedMotion ? 260 : 750);
+        const anchorScrollInsidePin = () => {
           if (!st) return;
-          if (dir < 0) {
-            desiredMilestoneIdx = -1;
-            introSettled = false;
-            activateMilestone(-1, true);
-            const targetY = Math.max(0, st.start - Math.round(window.innerHeight * 0.25));
-            scrollWindowTo(targetY, 0.65);
-          } else {
-            const targetY = st.end + Math.round(window.innerHeight * 0.2);
-            scrollWindowTo(targetY, 0.65);
+          const pinMidY = Math.round(st.start + (st.end - st.start) * 0.5);
+          if (Math.abs(window.scrollY - pinMidY) > 4) {
+            window.scrollTo({ top: pinMidY, behavior: "auto" });
+            ScrollTrigger.update();
           }
+        };
+
+        const syncDockedVisualsImmediate = (docked: boolean) => {
+          isDocked = docked;
+          if (docked) {
+            gsap.set(headerEl, {
+              yPercent: -115,
+              scale: 0.9,
+              opacity: 0,
+              force3D: true,
+            });
+            gsap.set(yearMove, {
+              x: dockedX,
+              y: leftCenterY,
+              yPercent: -50,
+              scale: targetScale,
+              autoAlpha: 1,
+              force3D: true,
+            });
+          } else {
+            gsap.set(headerEl, {
+              yPercent: 0,
+              scale: 1,
+              opacity: 1,
+              force3D: true,
+            });
+            gsap.set(yearMove, {
+              x: startX,
+              y: startCenterY,
+              yPercent: -50,
+              scale: 1,
+              autoAlpha: 1,
+              force3D: true,
+            });
+          }
+        };
+
+        const scheduleCooldownUnlock = () => {
+          if (cooldownCall) {
+            cooldownCall.kill();
+            cooldownCall = null;
+          }
+          cooldownCall = gsap.delayedCall(0.24, () => {
+            isAnimating = false;
+            cooldownCall = null;
+          });
+        };
+
+        const releaseToSection = (dir: -1 | 1) => {
+          if (!st || isReleasing) return;
+          isReleasing = true;
+          isAnimating = true;
+          disableObserver();
+          if (releaseTimer !== null) {
+            window.clearTimeout(releaseTimer);
+            releaseTimer = null;
+          }
+
+          const reduceNow = reducedMotion || prefersReducedMotion();
+
+          if (dir < 0) {
+            const prevIdx = currIdx;
+            currIdx = -1;
+            currentIndexRef.current = -1;
+            setCurrentIndex(-1);
+            killAllRunningTweens();
+            transitionEraWash(getThemeForItem(items[0]));
+
+            if (prevIdx >= 0) {
+              const oldCard = rightItems.querySelector<HTMLElement>(
+                `[data-era-year-item="${prevIdx}"]`
+              );
+              if (oldCard) {
+                gsap.to(oldCard, {
+                  y: reduceNow ? 0 : 40,
+                  scale: reduceNow ? 1 : exitScale,
+                  autoAlpha: 0,
+                  duration: reduceNow ? 0.15 : 0.26,
+                  ease: "power2.inOut",
+                  onComplete: () => {
+                    gsap.set(oldCard, {
+                      x: 0,
+                      y: 0,
+                      scale: 1,
+                      visibility: "hidden",
+                      pointerEvents: "none",
+                    });
+                  },
+                });
+              }
+            }
+
+            isDocked = false;
+            gsap.to(headerEl, {
+              yPercent: 0,
+              scale: 1,
+              opacity: 1,
+              duration: reduceNow ? 0.15 : 0.38,
+              ease: "power2.inOut",
+              force3D: true,
+            });
+            gsap.to(yearMove, {
+              x: startX,
+              y: startCenterY,
+              scale: 1,
+              duration: reduceNow ? 0.15 : 0.44,
+              ease: "power2.inOut",
+              force3D: true,
+            });
+
+            if (railFillRef.current) {
+              gsap.to(railFillRef.current, {
+                scaleX: 0,
+                duration: reduceNow ? 0.15 : 0.3,
+                ease: "power2.inOut",
+              });
+            }
+
+            const targetY = Math.max(
+              0,
+              st.start - Math.max(96, Math.round(window.innerHeight * 0.18))
+            );
+            scrollWindowTo(targetY, reduceNow ? 0 : 0.55);
+          } else {
+            const targetY =
+              st.end + Math.max(56, Math.round(window.innerHeight * 0.1));
+            scrollWindowTo(targetY, reduceNow ? 0 : 0.55);
+          }
+
+          releaseTimer = window.setTimeout(
+            () => {
+              isReleasing = false;
+              isAnimating = false;
+              releaseTimer = null;
+            },
+            reduceNow ? 180 : 620
+          );
+        };
+
+        // One-scroll-one-slide transition combining vertical move, L/R entrance, center scale-down & falling digits
+        const goToSlide = (
+          targetIdx: number,
+          options?: { skipLock?: boolean; immediateDock?: boolean }
+        ) => {
+          if (targetIdx < 0) {
+            if (!options?.skipLock && isAnimating) return;
+            releaseToSection(-1);
+            return;
+          }
+          if (targetIdx >= items.length) {
+            if (!options?.skipLock && isAnimating) return;
+            releaseToSection(1);
+            return;
+          }
+          if (!options?.skipLock && isAnimating) return;
+          if (targetIdx === currIdx) return;
+
+          isAnimating = true;
+          killAllRunningTweens();
+
+          const reduceNow = reducedMotion || prefersReducedMotion();
+          const oldIdx = currIdx;
+          const reverse = oldIdx >= 0 && targetIdx < oldIdx;
+          currIdx = targetIdx;
+          currentIndexRef.current = targetIdx;
+          setCurrentIndex(targetIdx);
+
+          const activeItem = items[targetIdx];
+          const targetYear = activeItem
+            ? (parseFourDigitYear(activeItem.year) ?? firstYearNum)
+            : firstYearNum;
+          const nextStr = String(targetYear).padStart(4, "0");
+          const prevStr = currentYearStr;
+          currentYearStr = nextStr;
+
+          const oldCard =
+            oldIdx >= 0
+              ? rightItems.querySelector<HTMLElement>(
+                  `[data-era-year-item="${oldIdx}"]`
+                )
+              : null;
+          const newCard = rightItems.querySelector<HTMLElement>(
+            `[data-era-year-item="${targetIdx}"]`
+          );
+
+          // Focus management: avoid leaving focus inside an outgoing hidden card
+          const activeEl = document.activeElement;
+          if (
+            activeEl instanceof HTMLElement &&
+            rightItems.contains(activeEl) &&
+            (!newCard || !newCard.contains(activeEl))
+          ) {
+            stage.focus({ preventScroll: true });
+          }
+
+          // Hide every non-active card cleanly so nothing overlaps on fast input
+          items.forEach((_, idx) => {
+            if (idx === oldIdx || idx === targetIdx) return;
+            const strayCard = rightItems.querySelector<HTMLElement>(
+              `[data-era-year-item="${idx}"]`
+            );
+            if (!strayCard) return;
+            const { allTargets } = getSlideElements(strayCard);
+            gsap.set(strayCard, {
+              autoAlpha: 0,
+              opacity: 0,
+              x: 0,
+              y: 0,
+              scale: 1,
+              visibility: "hidden",
+              pointerEvents: "none",
+            });
+            if (allTargets.length) {
+              gsap.set(allTargets, {
+                x: 0,
+                y: 0,
+                scale: 1,
+                opacity: 0,
+                clearProps: "willChange",
+              });
+            }
+          });
+
+          // Sync unchanged year digits
+          const changedCols: number[] = [];
+          for (let c = 0; c < 4; c++) {
+            const outEl = outDigits[c];
+            const inEl = inDigits[c];
+            if (outEl) {
+              outEl.textContent = "";
+              gsap.set(outEl, { opacity: 0, y: 0, rotation: 0 });
+            }
+            if (nextStr[c] !== prevStr[c]) {
+              changedCols.push(c);
+            } else if (inEl) {
+              const cellEl = odoCells[c];
+              if (cellEl) cellEl.textContent = nextStr[c];
+              inEl.textContent = nextStr[c];
+              inEl.dataset.digit = nextStr[c];
+              gsap.set(inEl, { opacity: 1, y: 0, rotation: 0 });
+            }
+          }
+
+          // Smooth 700ms era cross-fade ONLY when era changes
+          const targetThemeKey = getThemeForItem(activeItem);
+          transitionEraWash(targetThemeKey);
+
+          // Update progress bar fill line smoothly
+          if (CONFIG.ENABLE_RAIL && railFillRef.current) {
+            gsap.to(railFillRef.current, {
+              scaleX: targetIdx / maxRailCount,
+              duration: reduceNow ? 0.15 : 0.42,
+              ease: "power2.out",
+              force3D: true,
+            });
+          }
+
+          // Subtle contour drift
+          if (!reduceNow && topoLayer) {
+            const fracPos = targetIdx / maxRailCount;
+            gsap.to(topoLayer, {
+              xPercent: -fracPos * 3.5,
+              scale: 1 + fracPos * 0.04,
+              duration: 0.7,
+              ease: "power2.inOut",
+              force3D: true,
+            });
+          }
+
+          if (mobileFooterFadeRef.current && isMobileLayout) {
+            gsap.to(mobileFooterFadeRef.current, {
+              autoAlpha: targetIdx === items.length - 1 ? 1 : 0,
+              duration: reduceNow ? 0.15 : 0.28,
+              ease: "power2.inOut",
+            });
+          }
+
+          const tl = gsap.timeline({
+            defaults: { ease: "power2.inOut" },
+            onComplete: () => {
+              activeMilestoneTl = null;
+              scheduleCooldownUnlock();
+            },
+          });
+          activeMilestoneTl = tl;
+
+          // Dock centered 2011 & header when entering Slide 0
+          if (!isDocked) {
+            if (options?.immediateDock || reduceNow) {
+              syncDockedVisualsImmediate(true);
+            } else {
+              isDocked = true;
+              tl.to(
+                headerEl,
+                {
+                  yPercent: -115,
+                  scale: 0.9,
+                  opacity: 0,
+                  duration: 0.36,
+                  force3D: true,
+                },
+                0
+              ).to(
+                yearMove,
+                {
+                  x: dockedX,
+                  y: leftCenterY,
+                  yPercent: -50,
+                  scale: targetScale,
+                  autoAlpha: 1,
+                  duration: 0.48,
+                  force3D: true,
+                },
+                0
+              );
+            }
+          }
+
+          if (reduceNow) {
+            changedCols.forEach((c) => {
+              const inEl = inDigits[c];
+              const cellEl = odoCells[c];
+              if (cellEl) cellEl.textContent = nextStr[c];
+              if (inEl) {
+                inEl.textContent = nextStr[c];
+                inEl.dataset.digit = nextStr[c];
+                tl.fromTo(
+                  inEl,
+                  { opacity: 0.2, y: 0, rotation: 0 },
+                  { opacity: 1, y: 0, rotation: 0, duration: 0.15 },
+                  0
+                );
+              }
+            });
+
+            if (oldCard) {
+              tl.to(oldCard, { autoAlpha: 0, duration: 0.15 }, 0).set(
+                oldCard,
+                { visibility: "hidden", pointerEvents: "none" },
+                0.15
+              );
+            }
+
+            if (newCard) {
+              if (isMobileLayout) {
+                newCard.style.top = `${mobileItemTops.get(targetIdx) ?? 0}px`;
+                newCard.style.bottom = "4px";
+              }
+              const { allTargets } = getSlideElements(newCard);
+              tl.set(
+                allTargets,
+                { x: 0, y: 0, scale: 1, opacity: 1, clearProps: "willChange" },
+                0
+              )
+                .set(
+                  newCard,
+                  {
+                    autoAlpha: 0,
+                    x: 0,
+                    y: 0,
+                    scale: 1,
+                    visibility: "visible",
+                    pointerEvents: "auto",
+                  },
+                  0
+                )
+                .to(newCard, { autoAlpha: 1, duration: 0.15 }, 0.04);
+            }
+            assertVisibleOdometerYear(targetYear);
+            return;
+          }
+
+          // 1) Outgoing slide gradually scales down from center & moves vertically out of view
+          if (oldCard) {
+            const { allTargets: oldTargets } = getSlideElements(oldCard);
+            tl.to(
+              oldCard,
+              {
+                y: reverse ? exitY : -exitY,
+                scale: exitScale,
+                autoAlpha: 0,
+                duration: 0.32,
+                ease: "power2.inOut",
+                transformOrigin: "center center",
+                force3D: true,
+              },
+              0
+            ).set(
+              oldCard,
+              {
+                x: 0,
+                y: 0,
+                scale: 1,
+                visibility: "hidden",
+                pointerEvents: "none",
+              },
+              0.32
+            );
+            if (oldTargets.length) {
+              tl.set(
+                oldTargets,
+                { x: 0, y: 0, scale: 1, opacity: 0, clearProps: "willChange" },
+                0.32
+              );
+            }
+          }
+
+          // 2) Left-side year digits zoom & slide from left toward center alongside falling digits
+          if (changedCols.length) {
+            setColWrapsOverflow("visible");
+            const dropDist = Math.max(44, Math.round(cellHeightPx * 0.62));
+            changedCols.forEach((c, staggerIdx) => {
+              const outEl = outDigits[c];
+              const inEl = inDigits[c];
+              const digitAt = 0.08 + staggerIdx * CONFIG.timing.fallInStaggerSec;
+
+              if (outEl) {
+                outEl.textContent = prevStr[c];
+                tl.fromTo(
+                  outEl,
+                  { y: 0, rotation: 0, opacity: 1 },
+                  {
+                    y: dropDist,
+                    rotation: CONFIG.timing.fallOutTiltDeg,
+                    opacity: 0,
+                    duration: CONFIG.timing.fallOutDurationSec,
+                    ease: CONFIG.timing.fallOutEase,
+                    force3D: true,
+                    onComplete: () => {
+                      outEl.textContent = "";
+                      gsap.set(outEl, { y: 0, rotation: 0, opacity: 0 });
+                    },
+                  },
+                  digitAt
+                );
+              }
+
+              const cellEl = odoCells[c];
+              if (cellEl) cellEl.textContent = nextStr[c];
+              if (inEl) {
+                inEl.textContent = nextStr[c];
+                inEl.dataset.digit = nextStr[c];
+                tl.fromTo(
+                  inEl,
+                  {
+                    y: -dropDist,
+                    rotation: CONFIG.timing.fallInTiltDeg,
+                    opacity: 0,
+                  },
+                  {
+                    y: 0,
+                    rotation: 0,
+                    opacity: 1,
+                    duration: CONFIG.timing.fallInDurationSec,
+                    ease: CONFIG.timing.fallInEase,
+                    force3D: true,
+                  },
+                  digitAt + 0.04
+                );
+              }
+            });
+          }
+
+          tl.fromTo(
+            yearDigits,
+            {
+              scale: 0.9,
+              x: isMobileLayout ? (reverse ? 10 : -12) : reverse ? 18 : -22,
+              opacity: 0.52,
+              willChange: "transform, opacity",
+            },
+            {
+              scale: 1,
+              x: 0,
+              opacity: 1,
+              duration: 0.44,
+              ease: "power2.out",
+              force3D: true,
+              onComplete: () => {
+                gsap.set(yearDigits, { clearProps: "willChange" });
+              },
+            },
+            0.08
+          );
+
+          // 3) Incoming slide enters smoothly from below & right toward center with staggered content
+          if (newCard) {
+            if (isMobileLayout) {
+              newCard.style.top = `${mobileItemTops.get(targetIdx) ?? 0}px`;
+              newCard.style.bottom = "4px";
+            }
+            const {
+              headerEls,
+              taglineEl,
+              proofEl,
+              pointEls,
+              footerEl,
+              footerCols,
+              allTargets,
+            } = getSlideElements(newCard);
+
+            const enterBase = oldCard ? 0.16 : 0.1;
+
+            tl.set(
+              allTargets,
+              {
+                opacity: 0,
+                x: 0,
+                y: 0,
+                scale: 1,
+                willChange: "transform, opacity",
+              },
+              0
+            );
+            tl.fromTo(
+              newCard,
+              {
+                y: reverse ? -enterY : enterY,
+                x: reverse ? -enterX * 0.7 : enterX,
+                scale: enterScale,
+                autoAlpha: 0,
+                transformOrigin: "center center",
+              },
+              {
+                y: 0,
+                x: 0,
+                scale: 1,
+                autoAlpha: 1,
+                visibility: "visible",
+                pointerEvents: "auto",
+                duration: 0.48,
+                ease: "power3.out",
+                force3D: true,
+              },
+              enterBase
+            );
+
+            if (headerEls.length) {
+              tl.fromTo(
+                headerEls,
+                { x: reverse ? -18 : 22, y: 14, opacity: 0 },
+                {
+                  x: 0,
+                  y: 0,
+                  opacity: 1,
+                  duration: 0.3,
+                  ease: "power2.out",
+                  force3D: true,
+                  onComplete: () => {
+                    gsap.set(headerEls, { clearProps: "willChange" });
+                  },
+                },
+                enterBase + 0.04
+              );
+            }
+            if (taglineEl) {
+              tl.fromTo(
+                taglineEl,
+                { x: reverse ? -16 : 20, y: 14, opacity: 0 },
+                {
+                  x: 0,
+                  y: 0,
+                  opacity: 1,
+                  duration: 0.3,
+                  ease: "power2.out",
+                  force3D: true,
+                  onComplete: () => {
+                    gsap.set(taglineEl, { clearProps: "willChange" });
+                  },
+                },
+                enterBase + 0.1
+              );
+            }
+            if (proofEl) {
+              tl.fromTo(
+                proofEl,
+                { scale: 0.94, y: 14, opacity: 0 },
+                {
+                  scale: 1,
+                  y: 0,
+                  opacity: 1,
+                  duration: 0.28,
+                  ease: "power2.out",
+                  force3D: true,
+                  onComplete: () => {
+                    gsap.set(proofEl, { clearProps: "willChange" });
+                  },
+                },
+                enterBase + 0.16
+              );
+            }
+            if (pointEls.length) {
+              tl.fromTo(
+                pointEls,
+                { y: 16, opacity: 0 },
+                {
+                  y: 0,
+                  opacity: 1,
+                  duration: 0.28,
+                  stagger: 0.045,
+                  ease: "power2.out",
+                  force3D: true,
+                  onComplete: () => {
+                    gsap.set(pointEls, { clearProps: "willChange" });
+                  },
+                },
+                enterBase + 0.22
+              );
+            }
+            if (footerEl) {
+              if (footerCols.length) {
+                tl.fromTo(
+                  footerCols,
+                  { y: 14, opacity: 0 },
+                  {
+                    y: 0,
+                    opacity: 1,
+                    duration: 0.26,
+                    stagger: 0.05,
+                    ease: "power2.out",
+                    force3D: true,
+                    onComplete: () => {
+                      gsap.set(footerCols, { clearProps: "willChange" });
+                    },
+                  },
+                  enterBase + 0.26
+                );
+              }
+              tl.fromTo(
+                footerEl,
+                { opacity: 0 },
+                {
+                  opacity: 1,
+                  duration: 0.24,
+                  onComplete: () => {
+                    gsap.set(footerEl, { clearProps: "willChange" });
+                  },
+                },
+                enterBase + 0.24
+              );
+            }
+          }
+
+          assertVisibleOdometerYear(targetYear);
         };
 
         goToSlideRef.current = (idx: number) => {
-          navigateToSlide(idx);
+          if (isAnimating) return;
+          if (!isObserverActive && st) {
+            anchorScrollInsidePin();
+            enableObserver();
+          }
+          goToSlide(idx);
         };
 
-        const syncAtProgress = (progress: number) => {
-          // Do not interrupt locked discrete transitions / rail jumps
-          if (performance.now() < lockUntil) return;
-
-          const showStory = progress >= introTotalEndP - 0.015;
-          if (showStory !== introSettled) {
-            introSettled = showStory;
-            if (!showStory) {
-              desiredMilestoneIdx = -1;
-              activateMilestone(-1, true);
-              return;
-            }
-            setColWrapsOverflow("visible");
-          }
-          if (!showStory) return;
-
-          let activeSeg = segments[0];
-          for (let i = segments.length - 1; i >= 0; i--) {
-            const s = segments[i];
-            if (progress >= s.startVh / totalVh - 0.0005) {
-              activeSeg = s;
-              break;
-            }
-          }
-
-          if (activeSeg.itemIdx !== desiredMilestoneIdx) {
-            desiredMilestoneIdx = activeSeg.itemIdx;
-            activateMilestone(
-              desiredMilestoneIdx,
-              desiredMilestoneIdx < currItemIdx
-            );
-          }
-
-          clearThumbSnapTimer();
-          thumbSnapTimer = window.setTimeout(() => {
-            if (!st || performance.now() < lockUntil || !isDeckPinned()) return;
-            const currentP = st.progress;
-            let nearestIdx = 0;
-            let minDist = Number.POSITIVE_INFINITY;
-            snapPoints.forEach((sp, i) => {
-              const d = Math.abs(sp - currentP);
-              if (d < minDist) {
-                minDist = d;
-                nearestIdx = i;
-              }
-            });
-            if (minDist > 0.008) {
-              navigateToSlide(nearestIdx);
-            }
-          }, 180);
-        };
-
+        // Short fixed ScrollTrigger pin — engages Observer cleanly without trapping programmatic nav
         st = ScrollTrigger.create({
           id: isMobileLayout
             ? "companies-chapters-pin-mobile"
             : "companies-chapters-pin",
           trigger: stage,
           start: () => `top ${getNavHeightPx()}px`,
-          end: `+=${totalVh}%`,
+          end: () => `+=${FIXED_PIN_VH}%`,
           pin: true,
           pinSpacing: true,
-          scrub: true,
           anticipatePin: 1,
           invalidateOnRefresh: true,
-          animation: tl,
           onEnter: () => {
-            if (entranceTl.progress() < 1) {
-              entranceTl.progress(1);
-            }
+            if (isReleasing || isProgrammaticNavigation("#companies")) return;
+            if (st && window.scrollY > st.end + 12) return;
             setColWrapsOverflow("visible");
-            if (performance.now() >= lockUntil && currItemIdx !== 0) {
-              navigateToSlide(0, false);
-            }
+            anchorScrollInsidePin();
+            enableObserver();
+            goToSlide(0, { skipLock: true, immediateDock: false });
           },
           onEnterBack: () => {
-            if (entranceTl.progress() < 1) {
-              entranceTl.progress(1);
-            }
+            if (isReleasing || isProgrammaticNavigation("#companies")) return;
+            if (st && window.scrollY < st.start - 12) return;
             setColWrapsOverflow("visible");
-            if (
-              performance.now() >= lockUntil &&
-              currItemIdx !== items.length - 1
-            ) {
-              navigateToSlide(items.length - 1, true);
+            anchorScrollInsidePin();
+            enableObserver();
+            goToSlide(items.length - 1, { skipLock: true, immediateDock: true });
+          },
+          onLeave: () => {
+            disableObserver();
+            isReleasing = false;
+            isAnimating = false;
+          },
+          onLeaveBack: () => {
+            disableObserver();
+            isReleasing = false;
+            isAnimating = false;
+            if (currIdx !== -1) {
+              currIdx = -1;
+              currentIndexRef.current = -1;
+              setCurrentIndex(-1);
+              killAllRunningTweens();
+              enforceExclusiveVisibility(-1);
+              syncDockedVisualsImmediate(false);
+              transitionEraWash(getThemeForItem(items[0]));
             }
           },
-          onUpdate: (self) => syncAtProgress(self.progress),
         });
-        pinStRef.current = st;
 
-        // One wheel notch / one trackpad swipe = one slide (capture before Lenis)
-        const onWheelCapture = (e: WheelEvent) => {
-          if (e.ctrlKey || !isDeckPinned()) return;
-          if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+        // GSAP Observer ("full-page sections" pattern): strictly one scroll = one slide
+        observer = Observer.create({
+          id: isMobileLayout ? "companies-observer-mobile" : "companies-observer",
+          target: window,
+          type: "wheel,touch",
+          tolerance: 36,
+          wheelSpeed: -1,
+          preventDefault: true,
+          allowClicks: true,
+          lockAxis: true,
+          onUp: () => {
+            if (!isObserverActive || isAnimating) return;
+            goToSlide(currIdx + 1);
+          },
+          onDown: () => {
+            if (!isObserverActive || isAnimating) return;
+            goToSlide(currIdx - 1);
+          },
+        });
+        observer.disable();
 
-          const now = performance.now();
-          const gap = now - lastWheelTs;
-          lastWheelTs = now;
-          const absDelta = Math.abs(e.deltaY);
-
-          if (gap >= 140) {
-            wheelGestureActive = false;
-          }
-
-          if (now < lockUntil) {
-            e.preventDefault();
-            e.stopPropagation();
-            wheelGestureActive = true;
-            prevAbsDelta = absDelta;
-            return;
-          }
-
-          if (absDelta < 20) {
-            e.preventDefault();
-            e.stopPropagation();
-            prevAbsDelta = absDelta;
-            return;
-          }
-
-          if (wheelGestureActive && absDelta <= prevAbsDelta * 1.45) {
-            e.preventDefault();
-            e.stopPropagation();
-            prevAbsDelta = absDelta;
-            return;
-          }
-
-          const dir: -1 | 1 = e.deltaY > 0 ? 1 : -1;
-          wheelGestureActive = true;
-          prevAbsDelta = absDelta;
-
-          if (currItemIdx <= 0 && dir === -1) {
-            e.preventDefault();
-            e.stopPropagation();
-            exitDeck(-1);
-            return;
-          }
-          if (currItemIdx >= items.length - 1 && dir === 1) {
-            e.preventDefault();
-            e.stopPropagation();
-            exitDeck(1);
-            return;
-          }
-
-          e.preventDefault();
-          e.stopPropagation();
-          const currentActive = currItemIdx < 0 ? 0 : currItemIdx;
-          navigateToSlide(currentActive + dir, dir === -1);
-        };
-
-        const onTouchStartCapture = (e: TouchEvent) => {
-          if (e.touches.length !== 1) return;
-          touchStartY = e.touches[0].clientY;
-          touchStartX = e.touches[0].clientX;
-          touchDeckActive = isDeckPinned();
-        };
-
-        const onTouchMoveCapture = (e: TouchEvent) => {
-          if (!touchDeckActive || e.touches.length !== 1) return;
-          const dy = touchStartY - e.touches[0].clientY;
-          const dx = touchStartX - e.touches[0].clientX;
-          if (Math.abs(dy) <= Math.abs(dx)) return;
-          if (Math.abs(dy) < 12) return;
-          e.preventDefault();
-          e.stopPropagation();
-        };
-
-        const onTouchEndCapture = (e: TouchEvent) => {
-          if (!touchDeckActive) return;
-          touchDeckActive = false;
-          if (!e.changedTouches.length) return;
-          const dy = touchStartY - e.changedTouches[0].clientY;
-          const dx = touchStartX - e.changedTouches[0].clientX;
-          if (Math.abs(dy) < 28 || Math.abs(dy) <= Math.abs(dx)) return;
-          if (performance.now() < lockUntil) return;
-
-          const dir: -1 | 1 = dy > 0 ? 1 : -1;
-          if (currItemIdx <= 0 && dir === -1) {
-            exitDeck(-1);
-            return;
-          }
-          if (currItemIdx >= items.length - 1 && dir === 1) {
-            exitDeck(1);
-            return;
-          }
-          const currentActive = currItemIdx < 0 ? 0 : currItemIdx;
-          navigateToSlide(currentActive + dir, dir === -1);
-        };
-
-        const onKeyDownCapture = (e: KeyboardEvent) => {
+        // Keyboard navigation (ArrowDown/ArrowUp/PageDown/PageUp/Space/Home/End)
+        const onKeyDown = (e: KeyboardEvent) => {
           const tgt = e.target as HTMLElement | null;
           if (
             tgt &&
@@ -2025,55 +1893,62 @@ export function CompaniesChapters() {
           ) {
             return;
           }
-          if (!isDeckPinned()) return;
+          const hasFocusInsideStage =
+            tgt instanceof Node && sheet.contains(tgt);
+          if (!isObserverActive && !hasFocusInsideStage) return;
 
-          let dir: -1 | 1 | 0 = 0;
-          if (e.key === "ArrowDown" || e.key === "PageDown" || e.key === "ArrowRight") {
-            dir = 1;
-          } else if (e.key === "ArrowUp" || e.key === "PageUp" || e.key === "ArrowLeft") {
-            dir = -1;
-          }
-          if (!dir) return;
-
-          if (performance.now() < lockUntil) {
-            e.preventDefault();
+          if (e.code === "Space" && tgt?.closest("a, button")) {
             return;
           }
 
-          if (currItemIdx <= 0 && dir === -1) {
-            e.preventDefault();
-            exitDeck(-1);
-            return;
-          }
-          if (currItemIdx >= items.length - 1 && dir === 1) {
-            e.preventDefault();
-            exitDeck(1);
-            return;
+          let nextTarget: number | null = null;
+          if (
+            e.key === "ArrowDown" ||
+            e.key === "PageDown" ||
+            (e.code === "Space" && !e.shiftKey)
+          ) {
+            nextTarget = currIdx + 1;
+          } else if (
+            e.key === "ArrowUp" ||
+            e.key === "PageUp" ||
+            (e.code === "Space" && e.shiftKey)
+          ) {
+            nextTarget = currIdx - 1;
+          } else if (e.key === "Home") {
+            nextTarget = 0;
+          } else if (e.key === "End") {
+            nextTarget = items.length - 1;
           }
 
+          if (nextTarget === null) return;
           e.preventDefault();
-          const currentActive = currItemIdx < 0 ? 0 : currItemIdx;
-          navigateToSlide(currentActive + dir, dir === -1);
+          if (isAnimating) return;
+
+          if (!isObserverActive && st) {
+            anchorScrollInsidePin();
+            enableObserver();
+          }
+
+          if (nextTarget >= 0 && nextTarget < items.length && hasFocusInsideStage) {
+            const focusedNavBtn = tgt?.closest("nav button");
+            if (focusedNavBtn) {
+              const railBtns = stage.querySelectorAll<HTMLButtonElement>(
+                "nav button[data-rail-dot]"
+              );
+              railBtns[nextTarget]?.focus({ preventScroll: true });
+            } else {
+              stage.focus({ preventScroll: true });
+            }
+          }
+
+          goToSlide(nextTarget);
         };
 
-        window.addEventListener("wheel", onWheelCapture, {
-          passive: false,
-          capture: true,
-        });
-        window.addEventListener("touchstart", onTouchStartCapture, {
-          passive: true,
-          capture: true,
-        });
-        window.addEventListener("touchmove", onTouchMoveCapture, {
-          passive: false,
-          capture: true,
-        });
-        window.addEventListener("touchend", onTouchEndCapture, {
-          passive: true,
-          capture: true,
-        });
-        window.addEventListener("keydown", onKeyDownCapture, {
-          capture: true,
+        window.addEventListener("keydown", onKeyDown);
+        registerProgrammaticScrollHook(() => {
+          disableObserver();
+          isReleasing = false;
+          isAnimating = false;
         });
 
         const onRefreshInit = () => {
@@ -2084,7 +1959,8 @@ export function CompaniesChapters() {
           measureAndFitLayout(false);
         };
         const onRefresh = () => {
-          enforceExclusiveVisibility(currItemIdx);
+          enforceExclusiveVisibility(currIdx);
+          syncDockedVisualsImmediate(isDocked && currIdx >= 0);
         };
         ScrollTrigger.addEventListener("refreshInit", onRefreshInit);
         ScrollTrigger.addEventListener("refresh", onRefresh);
@@ -2103,29 +1979,33 @@ export function CompaniesChapters() {
 
         return () => {
           cancelled = true;
-          clearThumbSnapTimer();
+          registerProgrammaticScrollHook(null);
           goToSlideRef.current = null;
-          window.removeEventListener("wheel", onWheelCapture, true);
-          window.removeEventListener("touchstart", onTouchStartCapture, true);
-          window.removeEventListener("touchmove", onTouchMoveCapture, true);
-          window.removeEventListener("touchend", onTouchEndCapture, true);
-          window.removeEventListener("keydown", onKeyDownCapture, true);
-          if (activeMilestoneTl) {
-            activeMilestoneTl.kill();
-            activeMilestoneTl = null;
+          disableObserver();
+          observer?.kill();
+          observer = null;
+          window.removeEventListener("keydown", onKeyDown);
+          if (releaseTimer !== null) {
+            window.clearTimeout(releaseTimer);
+            releaseTimer = null;
           }
+          killAllRunningTweens();
           if (refreshTimer !== null) window.clearTimeout(refreshTimer);
           window.removeEventListener("load", scheduleRefresh);
           ScrollTrigger.removeEventListener("refreshInit", onRefreshInit);
           ScrollTrigger.removeEventListener("refresh", onRefresh);
-          pinStRef.current = null;
-          entranceTl.kill();
 
           if (mobileYearReserveRef.current) {
             mobileYearReserveRef.current.style.height = "";
           }
           if (mobileFooterFadeRef.current) {
             gsap.set(mobileFooterFadeRef.current, { autoAlpha: 0 });
+          }
+          if (headerExpand) {
+            gsap.set(headerExpand, { clearProps: "transform,opacity" });
+          }
+          if (yearOpenExpand) {
+            gsap.set(yearOpenExpand, { clearProps: "transform,opacity" });
           }
           rightItems.style.top = "";
           rightItems
@@ -2171,32 +2051,12 @@ export function CompaniesChapters() {
     firstYearStr,
     fontsLoaded,
     getThemeForItem,
-    itemToRailTickIdx,
     items,
-    railTicks,
     reducedMotion,
-    segments,
-    totalVh,
   ]);
 
-  const handleRailTickClick = (itemIdx: number) => {
-    if (goToSlideRef.current) {
-      goToSlideRef.current(itemIdx);
-      return;
-    }
-    const st = pinStRef.current;
-    const progress = labelProgressMapRef.current.get(itemIdx);
-    if (!st || progress === undefined) return;
-    const targetY = st.start + (st.end - st.start) * progress;
-    const loco = getLocomotiveScroll();
-    if (loco) {
-      loco.scrollTo(targetY, { duration: reducedMotion ? 0 : 0.72 });
-    } else {
-      window.scrollTo({
-        top: targetY,
-        behavior: reducedMotion ? "auto" : "smooth",
-      });
-    }
+  const handleRailDotClick = (itemIdx: number) => {
+    goToSlideRef.current?.(itemIdx);
   };
 
   // ============================================================================
@@ -2212,37 +2072,43 @@ export function CompaniesChapters() {
     <div
       ref={sheetRef}
       id="companies-sheet"
-      className="era-stage-fade relative z-20 w-full overflow-hidden mt-0 lg:-mt-[100svh] rounded-none lg:rounded-t-[32px] lg:shadow-[0_-24px_60px_-30px_rgba(11,31,58,0.35)]"
+      className="era-stage-fade relative z-20 w-full overflow-hidden overscroll-contain mt-0 lg:-mt-[100svh] rounded-none lg:rounded-t-[32px] lg:shadow-[0_-24px_60px_-30px_rgba(11,31,58,0.35)]"
       style={{
         backgroundColor: "var(--era-bg)",
+        overscrollBehavior: "contain",
         ...initialEraVars,
       }}
     >
       <div
         ref={stageRef}
         id="companies-chapters-stage"
-        className="era-stage-fade relative w-full overflow-hidden h-[calc(100vh-var(--header-h,56px))] supports-[height:100dvh]:h-[calc(100dvh-var(--header-h,56px))] lg:supports-[height:100svh]:h-[calc(100svh-var(--header-h,56px))]"
+        tabIndex={-1}
+        role="region"
+        aria-roledescription="milestone deck"
+        aria-label={siteContent.companiesSection.title}
+        className="era-stage-fade relative w-full overflow-hidden overscroll-contain outline-none h-[calc(100vh-var(--header-h,56px))] supports-[height:100svh]:h-[calc(100svh-var(--header-h,56px))]"
         style={{
           backgroundColor: "var(--era-bg)",
+          overscrollBehavior: "contain",
         }}
       >
         <div
           ref={innerStageRef}
           className="relative z-10 w-full h-full overflow-hidden flex flex-col lg:block"
         >
-          {/* Live region announcing settled years */}
+          {/* Live region announcing active milestone (Milestone N of total) */}
           <div className="sr-only" aria-live="polite" aria-atomic="true">
-            {announcedYear}
+            {liveAnnouncement}
           </div>
 
-          {/* Subtle Topographic Contour Layer (800ms ease-in-out opacity/filter cross-fade) */}
+          {/* Subtle Topographic Contour Layer (700ms ease-in-out opacity/filter cross-fade) */}
           <div
             aria-hidden="true"
             className="era-topo-layer pointer-events-none absolute -left-[30vw] -top-[20vh] w-[160vw] h-[160vh] z-[1] will-change-transform"
             style={{
               opacity: initialPalette.isDeep ? 0.06 : 0.08,
               filter: initialPalette.isDeep ? "invert(1)" : "none",
-              transition: "opacity 800ms ease-in-out, filter 800ms ease-in-out",
+              transition: "opacity 700ms ease-in-out, filter 700ms ease-in-out",
             }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -2253,19 +2119,12 @@ export function CompaniesChapters() {
             />
           </div>
 
-          {/* Opening Ring Pulse behind giant 2011 */}
-          <div
-            aria-hidden="true"
-            className="open-ring-pulse pointer-events-none absolute left-1/2 top-0 z-[12] h-[56vw] w-[56vw] lg:h-[36vw] lg:w-[36vw] max-h-[480px] max-w-[480px] rounded-full border-2 will-change-transform"
-            style={{ borderColor: "var(--era-accent)", opacity: 0 }}
-          />
-
           {/* Centered Intro Header Block inside pinned stage */}
           <div
             ref={headerRef}
             className="absolute inset-x-0 top-0 lg:relative z-20 mx-auto max-w-4xl px-5 sm:px-10 pt-[3vh] lg:pt-[6vh] pb-2 text-center will-change-transform"
           >
-            <div className="mx-auto max-w-3xl space-y-2 lg:space-y-3 text-center">
+            <div className="entry-header-expand mx-auto max-w-3xl space-y-2 lg:space-y-3 text-center will-change-transform">
               <div className="overflow-hidden">
                 <p
                   className="entry-header-line text-xs font-semibold uppercase tracking-[0.2em]"
@@ -2322,13 +2181,15 @@ export function CompaniesChapters() {
               >
                 {items.map((item, idx) => {
                   const footerCompanies = resolveSlideLogos(item, companiesMap);
+                  const isSlideActive = isSectionActive && idx === currentIndex;
 
                   return (
                     <article
                       key={`${item.year}-${item.type}-${idx}`}
                       data-era-year-item={idx}
+                      aria-hidden={!isSlideActive}
                       className="absolute inset-0 flex flex-col justify-between overflow-hidden"
-                      style={{ opacity: 0 }}
+                      style={{ opacity: 0, visibility: "hidden" }}
                     >
                       <SlideTextBlock
                         item={item}
@@ -2362,6 +2223,7 @@ export function CompaniesChapters() {
                                   href={comp.url}
                                   target="_blank"
                                   rel="noopener"
+                                  tabIndex={isSlideActive ? undefined : -1}
                                   className="era-color-fade inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-semibold shadow-sm transition-opacity duration-200 hover:opacity-90 whitespace-nowrap"
                                   style={{
                                     backgroundColor: "var(--era-button-bg)",
@@ -2400,60 +2262,62 @@ export function CompaniesChapters() {
               </div>
             ) : null}
 
-            <div
-              ref={yearDigitsRef}
-              aria-hidden="true"
-              className="inline-flex items-center select-none font-extrabold [--era-outline-stroke:1.75px] lg:[--era-outline-stroke:3px]"
-              style={{
-                fontFamily: EDITORIAL_DISPLAY_FONT,
-                lineHeight: 1,
-                letterSpacing: "-0.025em",
-                marginBlock: CONFIG.opening.trimMarginBlockEm,
-              }}
-            >
-              {/* 4 digit columns: Cols 0–1 outlined, Cols 2–3 solid accent (all animate via diff) */}
-              {[0, 1, 2, 3].map((colIdx) => {
-                const digitChar = firstYearStr[colIdx] ?? "0";
-                const isOutline = colIdx < 2;
-                return (
-                  <div
-                    key={colIdx}
-                    data-open-col-wrap={colIdx}
-                    className="era-color-fade relative overflow-hidden"
-                    style={
-                      isOutline
-                        ? {
-                          WebkitTextStrokeWidth: "var(--era-outline-stroke, 3px)",
-                          WebkitTextStrokeColor: "var(--era-outline)",
-                          color: "transparent",
-                        }
-                        : { color: "var(--era-accent)" }
-                    }
-                  >
-                    <div className="open-odo-enter relative flex flex-col">
-                      <span
-                        data-odo-cell
-                        aria-hidden="true"
-                        className="invisible pointer-events-none select-none flex items-center justify-center leading-none"
-                      >
-                        {digitChar}
-                      </span>
-                      <span
-                        data-digit-out={colIdx}
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-0 flex items-center justify-center leading-none opacity-0"
-                      />
-                      <span
-                        data-digit-in={colIdx}
-                        data-digit={digitChar}
-                        className="absolute inset-0 flex items-center justify-center leading-none"
-                      >
-                        {digitChar}
-                      </span>
+            <div className="open-year-expand will-change-transform">
+              <div
+                ref={yearDigitsRef}
+                aria-hidden="true"
+                className="inline-flex items-center select-none font-extrabold [--era-outline-stroke:1.75px] lg:[--era-outline-stroke:3px]"
+                style={{
+                  fontFamily: EDITORIAL_DISPLAY_FONT,
+                  lineHeight: 1,
+                  letterSpacing: "-0.025em",
+                  marginBlock: CONFIG.opening.trimMarginBlockEm,
+                }}
+              >
+                {/* 4 digit columns: Cols 0–1 outlined, Cols 2–3 solid accent (all animate via diff) */}
+                {[0, 1, 2, 3].map((colIdx) => {
+                  const digitChar = firstYearStr[colIdx] ?? "0";
+                  const isOutline = colIdx < 2;
+                  return (
+                    <div
+                      key={colIdx}
+                      data-open-col-wrap={colIdx}
+                      className="era-color-fade relative overflow-hidden"
+                      style={
+                        isOutline
+                          ? {
+                            WebkitTextStrokeWidth: "var(--era-outline-stroke, 3px)",
+                            WebkitTextStrokeColor: "var(--era-outline)",
+                            color: "transparent",
+                          }
+                          : { color: "var(--era-accent)" }
+                      }
+                    >
+                      <div className="open-odo-enter relative flex flex-col">
+                        <span
+                          data-odo-cell
+                          aria-hidden="true"
+                          className="invisible pointer-events-none select-none flex items-center justify-center leading-none"
+                        >
+                          {digitChar}
+                        </span>
+                        <span
+                          data-digit-out={colIdx}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-0 flex items-center justify-center leading-none opacity-0"
+                        />
+                        <span
+                          data-digit-in={colIdx}
+                          data-digit={digitChar}
+                          className="absolute inset-0 flex items-center justify-center leading-none"
+                        >
+                          {digitChar}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
             </div>
           </div>
 
@@ -2468,21 +2332,21 @@ export function CompaniesChapters() {
             }}
           />
 
-          {/* Bottom Horizontal Rail */}
+          {/* Bottom Horizontal Rail (one dot button per slide, filled in accent up to currentIndex) */}
           {CONFIG.ENABLE_RAIL && (
             <nav
               aria-label={siteContent.companiesSection.title}
-              className="relative z-40 shrink-0 mt-auto flex items-center px-3 sm:px-5 pt-2 pb-[calc(12px+env(safe-area-inset-bottom))] lg:mt-0 lg:absolute lg:inset-x-0 lg:bottom-0 lg:h-[56px] lg:px-[3vw] lg:py-0"
+              className="relative z-40 shrink-0 mt-auto flex items-center px-3 sm:px-5 pt-3 pb-[calc(14px+env(safe-area-inset-bottom))] lg:mt-0 lg:absolute lg:inset-x-0 lg:bottom-0 lg:h-[60px] lg:px-[3vw] lg:py-0"
             >
               <div className="relative w-full lg:h-full flex flex-col justify-center">
-                {/* Progress track line, fill & gliding active dot in active era's accent colour */}
+                {/* Connecting track line & accent fill up to active slide */}
                 <div className="relative w-full h-[2px] flex items-center">
                   <div className="relative w-full h-full flex overflow-hidden rounded-full">
                     <div
                       className="w-full h-full"
                       style={{
                         backgroundColor: "var(--era-accent)",
-                        opacity: 0.28,
+                        opacity: 0.25,
                       }}
                     />
                     <div
@@ -2491,56 +2355,74 @@ export function CompaniesChapters() {
                       style={{ backgroundColor: "var(--era-accent)" }}
                     />
                   </div>
-                  <span
-                    ref={railDotRef}
-                    aria-hidden="true"
-                    className="era-rail-dot-active pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 z-20 rounded-full w-[11px] h-[11px] lg:w-[13px] lg:h-[13px] shadow-sm"
-                    style={{
-                      left: "0%",
-                      backgroundColor: "var(--era-accent)",
-                      border: "2px solid var(--era-text)",
-                    }}
-                  />
                 </div>
 
-                {/* Clickable Year Ticks (dynamically aligned to exact % stops) */}
-                <div className="relative w-full flex items-start justify-between -mt-[5px]">
-                  {railTicks.map((tick, tickIdx) => {
-                    const activeRailTickIdx =
-                      itemToRailTickIdx[activeSlideIdx] ?? 0;
-                    const isActive = tickIdx === activeRailTickIdx;
-                    const compactTickLabel = tick.year.replace(/^20/, "'");
+                {/* Clickable Dot Buttons (filled in accent up to currentIndex; year labels visible along rail) */}
+                <div className="relative w-full flex items-center justify-between -mt-[6px]">
+                  {items.map((item, idx) => {
+                    const isActive = isSectionActive && idx === currentIndex;
+                    const isFilled = isSectionActive
+                      ? idx <= currentIndex
+                      : idx === 0;
+                    const displayYear = item.year;
+                    const compactYear = displayYear.replace(/^20/, "'");
+                    const ariaYear = item.label ?? item.year;
+                    const adjacentSameYearActive =
+                      isSectionActive &&
+                      ((idx > 0 &&
+                        currentIndex === idx - 1 &&
+                        items[idx - 1]?.year === item.year) ||
+                        (idx < items.length - 1 &&
+                          currentIndex === idx + 1 &&
+                          items[idx + 1]?.year === item.year));
+                    const showLabel =
+                      isActive ||
+                      (item.type !== "intro" && !adjacentSameYearActive);
+                    const isFirst = idx === 0;
+                    const isLast = idx === items.length - 1;
+                    const labelAlignClass = isFirst
+                      ? "left-0 translate-x-0"
+                      : isLast
+                        ? "right-0 translate-x-0"
+                        : "left-1/2 -translate-x-1/2";
+
                     return (
                       <button
-                        key={tick.year}
+                        key={`${item.year}-${item.type}-dot-${idx}`}
                         type="button"
-                        onClick={() => handleRailTickClick(tick.firstItemIdx)}
-                        aria-label={tick.year}
-                        className="group relative flex flex-col items-center focus:outline-none cursor-pointer w-[7px] lg:w-[9px] before:content-[''] before:absolute before:-inset-y-3 before:-inset-x-2"
+                        data-rail-dot={idx}
+                        onClick={() => handleRailDotClick(idx)}
+                        aria-label={`Milestone ${idx + 1} of ${items.length}: ${ariaYear}${
+                          item.eraLabel ? ` — ${item.eraLabel}` : ` — ${item.headline}`
+                        }`}
                         aria-current={isActive ? "step" : undefined}
+                        className="group relative flex items-center justify-center focus:outline-none cursor-pointer w-[11px] h-[11px] lg:w-[13px] lg:h-[13px] before:content-[''] before:absolute before:-inset-y-3 before:-inset-x-1.5"
                       >
                         <span
-                          className="block rounded-full transition-transform duration-300 w-[7px] h-[7px] lg:w-[9px] lg:h-[9px]"
+                          className="era-rail-dot-active block rounded-full w-[8px] h-[8px] lg:w-[10px] lg:h-[10px]"
                           style={{
-                            backgroundColor: isActive
-                              ? "transparent"
+                            backgroundColor: isFilled
+                              ? "var(--era-accent)"
                               : "var(--era-bg)",
-                            border: `2px solid ${
-                              isActive ? "transparent" : "var(--era-accent)"
-                            }`,
+                            border: isActive
+                              ? "2px solid var(--era-text)"
+                              : "2px solid var(--era-accent)",
+                            transform: isActive ? "scale(1.35)" : "scale(1)",
                           }}
                         />
-                        <span
-                          className="mt-1 leading-none whitespace-nowrap text-[9px] sm:text-[11px] lg:text-[12px] transition-opacity duration-300"
-                          style={{
-                            fontWeight: isActive ? 700 : 500,
-                            color: "var(--era-text)",
-                            opacity: isActive ? 1 : 0.72,
-                          }}
-                        >
-                          <span className="sm:hidden">{compactTickLabel}</span>
-                          <span className="hidden sm:inline">{tick.year}</span>
-                        </span>
+                        {showLabel && (
+                          <span
+                            className={`era-color-fade pointer-events-none absolute top-full mt-1.5 ${labelAlignClass} leading-none whitespace-nowrap text-[9px] sm:text-[11px] lg:text-[12px] transition-opacity duration-300`}
+                            style={{
+                              fontWeight: isActive ? 700 : 500,
+                              color: "var(--era-text)",
+                              opacity: isActive ? 1 : 0.72,
+                            }}
+                          >
+                            <span className="sm:hidden">{compactYear}</span>
+                            <span className="hidden sm:inline">{displayYear}</span>
+                          </span>
+                        )}
                       </button>
                     );
                   })}

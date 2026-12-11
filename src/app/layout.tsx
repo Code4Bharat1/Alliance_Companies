@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Barlow_Condensed, Instrument_Serif, Montserrat } from "next/font/google";
+import { Barlow_Condensed, Instrument_Serif, Lora, Montserrat } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
 import { siteContent } from "@/data/content";
@@ -43,6 +43,16 @@ const barlowCondensed = Barlow_Condensed({
   adjustFontFallback: true,
 });
 
+const lora = Lora({
+  variable: "--font-lora",
+  subsets: ["latin"],
+  weight: ["600", "700"],
+  style: ["normal", "italic"],
+  display: "block",
+  preload: true,
+  adjustFontFallback: true,
+});
+
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
@@ -69,7 +79,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${satoshi.variable} ${instrumentSerif.variable} ${montserrat.variable} ${barlowCondensed.variable}`}
+      className={`${satoshi.variable} ${instrumentSerif.variable} ${montserrat.variable} ${barlowCondensed.variable} ${lora.variable}`}
     >
       <body
         suppressHydrationWarning
