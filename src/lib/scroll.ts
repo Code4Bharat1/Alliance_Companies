@@ -77,9 +77,14 @@ export function scrollToSection(href: string) {
 
   beginProgrammaticNavigation(href);
 
+  const navOffset =
+    href === "#statement" || href === "#journey"
+      ? -(window.innerWidth >= 768 ? 64 : 56)
+      : 0;
+
   if (locomotiveInstance) {
     locomotiveInstance.scrollTo(target as HTMLElement, {
-      offset: 0,
+      offset: navOffset,
       duration: 1.1,
       force: true,
       onComplete: finishProgrammaticNavigation,

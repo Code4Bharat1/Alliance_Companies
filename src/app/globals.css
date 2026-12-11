@@ -268,45 +268,53 @@ body {
   line-height: 1.4;
 }
 
+@media (max-width: 1023px) {
+  .journey-text-block {
+    max-width: 100%;
+    justify-content: flex-start;
+  }
+}
+
 @media (max-width: 699px) {
   .journey-text-block {
     max-width: 100%;
+    justify-content: flex-start;
   }
 
   .journey-headline {
-    font-size: clamp(20px, 5.2vw, 28px);
-    margin-bottom: 10px;
+    font-size: clamp(17px, 4.6vw, 23px);
+    margin-bottom: 5px;
   }
 
   .journey-tagline {
-    font-size: clamp(15px, 3.9vw, 20px);
-    line-height: 1.25;
-    margin-bottom: 12px;
+    font-size: clamp(13.5px, 3.6vw, 17px);
+    line-height: 1.24;
+    margin-bottom: 7px;
   }
 
   .journey-proof-wrap {
-    margin-bottom: 10px;
+    margin-bottom: 6px;
   }
 
   .journey-proof {
-    font-size: clamp(12px, 3.2vw, 14px);
-    padding: 7px 16px;
+    font-size: clamp(11px, 3vw, 13px);
+    padding: 4px 12px;
   }
 
   .journey-point {
-    gap: 12px;
-    padding: 5px 0;
+    gap: 9px;
+    padding: 3px 0;
   }
 
   .journey-point-bullet {
-    width: 10px;
-    height: 10px;
+    width: 8px;
+    height: 8px;
     margin-top: 0.42em;
   }
 
   .journey-point-text {
-    font-size: clamp(13px, 3.6vw, 16px);
-    line-height: 1.38;
+    font-size: clamp(12.5px, 3.35vw, 14.5px);
+    line-height: 1.3;
   }
 }
 

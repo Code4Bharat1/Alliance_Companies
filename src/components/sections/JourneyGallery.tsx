@@ -2288,7 +2288,7 @@ export function JourneyGallery() {
       >
         {/* MOBILE (<768px) ONLY: Leadership card + Stats Bar BEFORE "Our Journey" */}
         <div className="block md:hidden w-full">
-          <div className="mx-auto max-w-xl pt-16 pb-6 px-4 sm:px-6">
+          <div className="mx-auto max-w-xl pt-8 pb-8 px-4 sm:px-6">
             <div
               ref={phoneTimelineFinalRef}
               className="phone-timeline-final flex flex-col gap-3"

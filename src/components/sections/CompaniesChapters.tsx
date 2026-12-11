@@ -744,8 +744,8 @@ export function CompaniesChapters() {
 
           if (isMobileLayout) {
             const dockedTargetWidthPx = Math.min(
-              Math.max(vw * 0.44, 150),
-              235
+              Math.max(vw * 0.34, 124),
+              178
             );
             targetScale = Math.min(1, dockedTargetWidthPx / widestYearWidth);
             dockedX = (vw >= 640 ? 24 : 20) - leftPadPx;
@@ -755,7 +755,7 @@ export function CompaniesChapters() {
               yearMove.offsetHeight || cellHeightPx
             );
             const dockedBlockH = yearBlockH * targetScale;
-            leftCenterY = 10 + dockedBlockH / 2;
+            leftCenterY = 6 + dockedBlockH / 2;
           } else {
             const maxDockedWidthPx = vw * 0.42;
             const maxDockedHeightPx = Math.max(
@@ -783,7 +783,7 @@ export function CompaniesChapters() {
             : 0;
           if (mobileYearReserveRef.current) {
             mobileYearReserveRef.current.style.height = isMobileLayout
-              ? `${Math.round(dockedBottomY + 8)}px`
+              ? `${Math.round(dockedBottomY + 4)}px`
               : "";
           }
 
@@ -2188,33 +2188,35 @@ export function CompaniesChapters() {
                       key={`${item.year}-${item.type}-${idx}`}
                       data-era-year-item={idx}
                       aria-hidden={!isSlideActive}
-                      className="absolute inset-0 flex flex-col justify-between overflow-hidden"
+                      className="absolute inset-0 flex flex-col justify-between gap-2 lg:gap-0 overflow-hidden"
                       style={{ opacity: 0, visibility: "hidden" }}
                     >
-                      <SlideTextBlock
-                        item={item}
-                        className="flex-1 min-h-0 py-1 lg:py-2"
-                      />
+                      <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain lg:overflow-visible lg:flex lg:items-center pr-0.5 lg:pr-0">
+                        <SlideTextBlock
+                          item={item}
+                          className="py-0.5 lg:py-2"
+                        />
+                      </div>
 
                       {footerCompanies.length > 0 && (
-                        <footer className="eitem-footer era-color-fade w-full shrink-0 pt-2.5 sm:pt-3 pb-[max(4px,env(safe-area-inset-bottom))] grid grid-cols-1 min-[360px]:grid-cols-2 min-[700px]:flex min-[700px]:flex-wrap items-start gap-3 min-[360px]:gap-3.5 min-[700px]:gap-5 xl:gap-6">
+                        <footer className="eitem-footer era-color-fade w-full shrink-0 pt-2 sm:pt-3 pb-[max(4px,env(safe-area-inset-bottom))] grid grid-cols-2 min-[700px]:flex min-[700px]:flex-wrap items-stretch min-[700px]:items-start gap-2 sm:gap-3.5 min-[700px]:gap-5 xl:gap-6">
                           {footerCompanies.map((comp) => (
                             <div
                               key={comp.id}
-                              className="eitem-footer-col flex flex-col items-start gap-2 sm:gap-2.5 min-w-0"
+                              className="eitem-footer-col flex flex-col items-stretch min-[700px]:items-start gap-1 sm:gap-2 min-w-0"
                             >
                               <div
-                                className="inline-flex items-center rounded-lg px-2 py-1 shadow-sm"
+                                className="flex min-[700px]:inline-flex items-center justify-center rounded-lg px-2.5 py-1 shadow-sm h-10 min-[700px]:h-auto"
                                 style={{
                                   backgroundColor: "var(--era-surface-bg)",
-                                  border: "1px solid rgba(11, 29, 58, 0.1)",
+                                  border: "1px solid rgba(11, 29, 58, 0.12)",
                                 }}
                               >
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img
                                   src={comp.logo}
                                   alt={`${comp.name} logo`}
-                                  className="block h-[clamp(28px,4vw,44px)] w-auto max-w-[122px] xl:max-w-[130px] object-contain"
+                                  className="block h-full w-auto max-w-full min-[700px]:h-[clamp(28px,4vw,44px)] min-[700px]:max-w-[122px] xl:max-w-[130px] object-contain"
                                 />
                               </div>
 
@@ -2224,14 +2226,14 @@ export function CompaniesChapters() {
                                   target="_blank"
                                   rel="noopener"
                                   tabIndex={isSlideActive ? undefined : -1}
-                                  className="era-color-fade inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-semibold shadow-sm transition-opacity duration-200 hover:opacity-90 whitespace-nowrap"
+                                  className="era-color-fade inline-flex items-center justify-center gap-1 rounded-full px-2 sm:px-2.5 py-1 text-[10px] sm:text-xs font-semibold shadow-sm transition-opacity duration-200 hover:opacity-90 whitespace-nowrap truncate"
                                   style={{
                                     backgroundColor: "var(--era-button-bg)",
                                     color: "var(--era-button-text)",
                                   }}
                                 >
-                                  <span>{comp.buttonLabel}</span>
-                                  <span aria-hidden="true">↗</span>
+                                  <span className="truncate">{comp.buttonLabel}</span>
+                                  <span aria-hidden="true" className="shrink-0">↗</span>
                                 </a>
                               )}
                             </div>

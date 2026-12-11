@@ -66,9 +66,9 @@ export function Statement() {
     <section
       id="statement"
       aria-labelledby="statement-heading"
-      className="relative z-20 bg-transparent pt-24 sm:pt-24 md:pt-[88px] pb-[10vh] px-6 sm:px-10"
+      className="relative z-20 bg-transparent scroll-mt-14 md:scroll-mt-16 pt-28 sm:pt-28 md:pt-[96px] pb-12 sm:pb-16 md:pb-[10vh] px-5 sm:px-10"
     >
-      <div className="mx-auto max-w-5xl text-center flex flex-col items-center gap-8 sm:gap-10">
+      <div className="mx-auto max-w-5xl text-center flex flex-col items-center gap-6 sm:gap-9">
         {/* Since 2011 laurel badge */}
         <div className="inline-flex items-center gap-2.5 rounded-full border border-[var(--color-border)] px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.2em] text-[var(--color-navy)]">
           {/* Left laurel sprig */}
