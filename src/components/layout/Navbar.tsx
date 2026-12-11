@@ -121,7 +121,9 @@ export function Navbar() {
       <div className="relative md:hidden w-full pt-[env(safe-area-inset-top)] pointer-events-auto">
         <div
           id="mobile-navbar-backdrop"
-          className="pointer-events-none absolute inset-0 z-0 border-b border-[var(--color-border)] shadow-[0_8px_24px_rgba(11,29,58,0.06)] transition-[background-color] duration-200 ease-out"
+          className={`pointer-events-none absolute inset-0 z-0 border-b border-[var(--color-border)] shadow-[0_8px_24px_rgba(11,29,58,0.06)] transition-[background-color] duration-200 ease-out ${
+            isPinnedHeroMode ? "mobile-seq-hidden" : ""
+          }`}
           style={{
             backgroundColor: shieldGreenPinGap
               ? "rgba(255, 255, 255, 0.99)"

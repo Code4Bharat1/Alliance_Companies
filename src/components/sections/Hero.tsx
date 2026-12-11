@@ -25,7 +25,7 @@ export function Hero() {
 
     const mm = gsap.matchMedia();
 
-    // MOBILE (<768px): Sequential entrance (Logo -> Nav -> Hero heading -> Supporting copy)
+    // MOBILE (<768px): Sequential entrance (Logo settles -> Heading -> Description -> Buttons)
     mm.add("(max-width: 767px)", () => {
       let cancelled = false;
       let innerCtx: gsap.Context | null = null;
@@ -40,6 +40,7 @@ export function Hero() {
         }
         if (cancelled) return;
 
+        const mobileBackdrop = document.getElementById("mobile-navbar-backdrop");
         const mobileLogoRow = document.getElementById("mobile-navbar-logo-row");
         const mobileNavRow = document.getElementById("mobile-navbar-nav-row");
         const statementEl = document.getElementById("statement");
@@ -59,7 +60,7 @@ export function Hero() {
                 opacity: 1,
                 y: 0,
                 scale: 1,
-                duration: 0.45,
+                duration: 0.48,
                 ease: "power3.out",
                 clearProps: "transform",
               },
@@ -67,7 +68,55 @@ export function Hero() {
             );
           }
 
-          // Step 3: Navigation elements appear subtly below the settled logo
+          // Step 3: Badge & Heading gradually appear below after the logo settles
+          const headingTargets = [statementBadge, statementHeading].filter(
+            (el): el is Element => Boolean(el)
+          );
+          if (headingTargets.length > 0) {
+            seq.fromTo(
+              headingTargets,
+              { opacity: 0, y: 18 },
+              {
+                opacity: 1,
+                y: 0,
+                duration: 0.52,
+                stagger: 0.08,
+                ease: "power3.out",
+                clearProps: "transform",
+              },
+              0.42
+            );
+          }
+
+          // Step 4: Description follows smoothly
+          if (statementSubcopy) {
+            seq.fromTo(
+              statementSubcopy,
+              { opacity: 0, y: 12 },
+              {
+                opacity: 1,
+                y: 0,
+                duration: 0.45,
+                ease: "power2.out",
+                clearProps: "transform",
+              },
+              0.68
+            );
+          }
+
+          // Step 5: Header navigation row & buttons appear last
+          if (mobileBackdrop) {
+            seq.fromTo(
+              mobileBackdrop,
+              { opacity: 0 },
+              {
+                opacity: 1,
+                duration: 0.38,
+                ease: "power2.out",
+              },
+              0.9
+            );
+          }
           if (mobileNavRow) {
             seq.fromTo(
               mobileNavRow,
@@ -75,47 +124,11 @@ export function Hero() {
               {
                 opacity: 1,
                 y: 0,
-                duration: 0.34,
+                duration: 0.38,
                 ease: "power2.out",
                 clearProps: "transform",
               },
-              0.35
-            );
-          }
-
-          // Step 4: Hero heading gradually appears from below the header
-          if (statementHeading) {
-            seq.fromTo(
-              statementHeading,
-              { opacity: 0, y: 18 },
-              {
-                opacity: 1,
-                y: 0,
-                duration: 0.5,
-                ease: "power3.out",
-                clearProps: "transform",
-              },
-              0.55
-            );
-          }
-
-          // Step 5: Supporting badge & subcopy appear afterward
-          const supportTargets = [statementBadge, statementSubcopy].filter(
-            (el): el is Element => Boolean(el)
-          );
-          if (supportTargets.length > 0) {
-            seq.fromTo(
-              supportTargets,
-              { opacity: 0, y: 12 },
-              {
-                opacity: 1,
-                y: 0,
-                duration: 0.42,
-                stagger: 0.08,
-                ease: "power2.out",
-                clearProps: "transform",
-              },
-              0.8
+              0.92
             );
           }
         });
@@ -156,11 +169,13 @@ export function Hero() {
       };
 
       const setupPinnedHero = async () => {
+        // 1. Scroll restoration & immediate scroll reset
         if ("scrollRestoration" in history) {
           history.scrollRestoration = "manual";
         }
         forceTop();
 
+        // 2. Wait for fonts and logo image before measuring logo / dock rects
         if (document.fonts && document.fonts.ready) {
           try {
             await document.fonts.ready;
@@ -169,17 +184,19 @@ export function Hero() {
           }
         }
         const logoImg = brandLogo.querySelector("img");
-      if (logoImg && !logoImg.complete) {
-        try {
-          await logoImg.decode();
-        } catch {
-          // Proceed safely with explicit image dimensions
+        if (logoImg && !logoImg.complete) {
+          try {
+            await logoImg.decode();
+          } catch {
+            // Proceed safely with explicit image dimensions
+          }
         }
-      }
-      if (cancelled) return;
+        if (cancelled) return;
 
+        // Ensure scroll remains pinned at top right before measuring
         forceTop();
 
+        // 3. Measure, set initial transforms via gsap.set, and build scrubbed timeline
         ctx = gsap.context(() => {
           const syncSlotDimensions = () => {
             const unscaledWidth = brandLogo.offsetWidth;
@@ -189,79 +206,79 @@ export function Hero() {
             logoSlot.style.height = `${unscaledHeight * slotScale}px`;
           };
 
-        const getHeroStart = () => {
-          syncSlotDimensions();
-          const unscaledWidth = brandLogo.offsetWidth || 1;
-          const sectionRect = section.getBoundingClientRect();
-          const slotRect = logoSlot.getBoundingClientRect();
-          const startScale = slotRect.width / unscaledWidth;
+          const getHeroStart = () => {
+            syncSlotDimensions();
+            const unscaledWidth = brandLogo.offsetWidth || 1;
+            const sectionRect = section.getBoundingClientRect();
+            const slotRect = logoSlot.getBoundingClientRect();
+            const startScale = slotRect.width / unscaledWidth;
 
-          return {
-            x: slotRect.left - sectionRect.left,
-            y: slotRect.top - sectionRect.top,
-            scale: startScale,
+            return {
+              x: slotRect.left - sectionRect.left,
+              y: slotRect.top - sectionRect.top,
+              scale: startScale,
+            };
           };
-        };
 
-        const getDockTarget = () => {
-          const unscaledWidth = brandLogo.offsetWidth || 1;
-          const unscaledHeight = brandLogo.offsetHeight || 1;
-          const dockRect = logoDock.getBoundingClientRect();
-          const dockScale = dockRect.width / unscaledWidth;
+          const getDockTarget = () => {
+            const unscaledWidth = brandLogo.offsetWidth || 1;
+            const unscaledHeight = brandLogo.offsetHeight || 1;
+            const dockRect = logoDock.getBoundingClientRect();
+            const dockScale = dockRect.width / unscaledWidth;
 
-          return {
-            x: dockRect.left,
-            y: dockRect.top + (dockRect.height - unscaledHeight * dockScale) / 2,
-            scale: dockScale,
+            return {
+              x: dockRect.left,
+              y: dockRect.top + (dockRect.height - unscaledHeight * dockScale) / 2,
+              scale: dockScale,
+            };
           };
-        };
 
-        const initialStart = getHeroStart();
-        gsap.set(brandLogo, {
-          x: initialStart.x,
-          y: initialStart.y,
-          scale: initialStart.scale,
-          transformOrigin: "left top",
-          force3D: true,
-        });
-
-        if (statementEl) {
-          gsap.set(statementEl, { y: () => window.innerHeight });
-        }
-
-        const tl = gsap.timeline({
-          scrollTrigger: {
-            trigger: section,
-            start: "top top",
-            end: "+=100%",
-            pin: true,
-            pinSpacing: false,
-            scrub: 1,
-            anticipatePin: 1,
-            invalidateOnRefresh: true,
-          },
-        });
-
-        // Animate the single fixed <Logo size={64} /> from the flex placeholder into #logo-dock
-        tl.fromTo(
-          brandLogo,
-          {
-            x: () => getHeroStart().x,
-            y: () => getHeroStart().y,
-            scale: () => getHeroStart().scale,
+          const initialStart = getHeroStart();
+          gsap.set(brandLogo, {
+            x: initialStart.x,
+            y: initialStart.y,
+            scale: initialStart.scale,
             transformOrigin: "left top",
-          },
-          {
-            x: () => getDockTarget().x,
-            y: () => getDockTarget().y,
-            scale: () => getDockTarget().scale,
-            transformOrigin: "left top",
-            ease: "none",
             force3D: true,
-            duration: 1,
-          },
-          0
-        );
+          });
+
+          if (statementEl) {
+            gsap.set(statementEl, { y: () => window.innerHeight });
+          }
+
+          const tl = gsap.timeline({
+            scrollTrigger: {
+              trigger: section,
+              start: "top top",
+              end: "+=100%",
+              pin: true,
+              pinSpacing: false,
+              scrub: 1,
+              anticipatePin: 1,
+              invalidateOnRefresh: true,
+            },
+          });
+
+          // Animate the single fixed <Logo size={64} /> from the flex placeholder into #logo-dock
+          tl.fromTo(
+            brandLogo,
+            {
+              x: () => getHeroStart().x,
+              y: () => getHeroStart().y,
+              scale: () => getHeroStart().scale,
+              transformOrigin: "left top",
+            },
+            {
+              x: () => getDockTarget().x,
+              y: () => getDockTarget().y,
+              scale: () => getDockTarget().scale,
+              transformOrigin: "left top",
+              ease: "none",
+              force3D: true,
+              duration: 1,
+            },
+            0
+          );
 
           // Fade hero gradient out completely before Statement enters at 25%–90%
           if (heroBg) {
@@ -323,32 +340,32 @@ export function Hero() {
           }
         });
 
-      if (cancelled) {
-        ctx?.revert();
-        return;
-      }
+        if (cancelled) {
+          ctx?.revert();
+          return;
+        }
 
-      // 4. Refresh ScrollTrigger ONCE with fonts & initial rects settled
-      ScrollTrigger.refresh();
-      if (cancelled) return;
+        // 4. Refresh ScrollTrigger ONCE with fonts & initial rects settled
+        ScrollTrigger.refresh();
+        if (cancelled) return;
 
-      // 5. Reveal hero logo with a one-time 0.4s opacity fade (Strict-Mode idempotent)
-      if (!hasRevealedLogoRef.current) {
-        hasRevealedLogoRef.current = true;
-        revealTween = gsap.fromTo(
-          brandLogo,
-          { visibility: "visible", opacity: 0 },
-          {
-            opacity: 1,
-            duration: 0.4,
-            ease: "power2.out",
-            overwrite: "auto",
-          }
-        );
-      } else {
-        gsap.set(brandLogo, { visibility: "visible", opacity: 1 });
-      }
-    };
+        // 5. Reveal hero logo with a one-time 0.4s opacity fade (Strict-Mode idempotent)
+        if (!hasRevealedLogoRef.current) {
+          hasRevealedLogoRef.current = true;
+          revealTween = gsap.fromTo(
+            brandLogo,
+            { visibility: "visible", opacity: 0 },
+            {
+              opacity: 1,
+              duration: 0.4,
+              ease: "power2.out",
+              overwrite: "auto",
+            }
+          );
+        } else {
+          gsap.set(brandLogo, { visibility: "visible", opacity: 1 });
+        }
+      };
 
       void setupPinnedHero();
 
@@ -369,7 +386,7 @@ export function Hero() {
       id="hero"
       ref={sectionRef}
       aria-label={siteContent.hero.ariaLabel}
-      className="relative z-10 flex w-full flex-col items-center justify-center pt-[calc(var(--header-h,104px)+16px)] pb-0 md:h-screen md:supports-[height:100svh]:h-[100svh] md:gap-[clamp(1.25rem,2.6vw,3rem)] md:pt-0 md:pb-10 lg:pb-12 overflow-hidden bg-transparent"
+      className="relative z-10 flex w-full flex-col items-center justify-center pt-[calc(var(--header-h,104px)+20px)] pb-0 md:h-screen md:supports-[height:100svh]:h-[100svh] md:gap-[clamp(1.25rem,2.6vw,3rem)] md:pt-0 md:pb-10 lg:pb-12 overflow-hidden bg-transparent"
     >
       {/* Mobile (<768px) soft top gradient backdrop without bottom seam */}
       <div
