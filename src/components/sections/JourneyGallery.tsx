@@ -328,20 +328,18 @@ const JOURNEY_FINAL_STATS: readonly JourneyFinalStatSpec[] = [
 ] as const;
 
 function LeadershipMembershipRow({
-  centered = false,
   className = "",
 }: {
-  centered?: boolean;
   className?: string;
 }) {
   return (
     <div
-      className={`flex flex-wrap items-center gap-3 sm:gap-3.5 ${
-        centered ? "justify-center" : "justify-start"
-      } ${className}`}
+      className={`flex flex-wrap items-center justify-start gap-3 sm:gap-3.5 ${className}`}
     >
-      <span className="shrink-0">{leadershipData.membershipPrefix}</span>
-      <span className="inline-flex items-center gap-3 sm:gap-3.5">
+      <span className="shrink-0 font-[family-name:var(--font-logo)] font-bold text-[#0C0C0E] text-[15px] sm:text-base lg:text-[clamp(14px,1.15vw,19px)]">
+        {leadershipData.membershipPrefix}
+      </span>
+      <span className="inline-flex flex-wrap items-center gap-3 sm:gap-3.5">
         {leadershipData.membershipLogos.map((logo) => (
           <span
             key={logo.alt}
@@ -1977,9 +1975,9 @@ export function JourneyGallery() {
         >
           {/* Full-width 12-col horizontal row: Left photo + Name/Designation + Expanded Right Bio */}
           <div className="relative z-10 w-full px-[3vw] lg:px-[4vw] mb-[clamp(96px,14vh,148px)]">
-            <div className="grid grid-cols-12 gap-[clamp(24px,3.2vw,52px)] items-center">
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,26vw)_auto_minmax(0,1fr)] xl:grid-cols-[minmax(0,380px)_auto_minmax(0,1fr)] gap-[clamp(24px,3.2vw,52px)] items-center">
               {/* Left Director Photo */}
-              <div className="col-span-4 flex items-center">
+              <div className="flex items-center">
                 <div className="final-exit-photo-left w-full max-w-[330px] xl:max-w-[380px]">
                   <div
                     role="img"
@@ -1996,7 +1994,7 @@ export function JourneyGallery() {
               </div>
 
               {/* Center Name & Designation Column */}
-              <div className="col-span-4">
+              <div>
                 <div className="final-exit-text-left">
                   <div className="final-split-left space-y-3">
                     <p
@@ -2037,15 +2035,28 @@ export function JourneyGallery() {
               </div>
 
               {/* Right Expanded Bio Column (fills full remaining width naturally) */}
-              <div className="col-span-4">
+              <div className="min-w-0 lg:pl-[clamp(2.25rem,4.2vw,5.5rem)]">
                 <div className="final-exit-text-right">
-                  <div className="final-split-right space-y-4">
-                    <div
-                      className="space-y-3.5 text-[var(--color-navy)]/80 leading-[1.52]"
-                      style={{ fontSize: "calc(1.45 * var(--u))" }}
-                    >
+                  <div className="final-split-right">
+                    <div className="flex flex-col items-start text-left gap-6">
+                      {leaderBioLines.slice(1).map((line, idx) => (
+                        <div key={idx} className="relative overflow-hidden max-w-full">
+                          <p
+                            className="font-serif italic font-normal text-[var(--color-orange)] leading-[1.1] lg:whitespace-nowrap"
+                            style={{ fontSize: "calc(2.95 * var(--u))" }}
+                          >
+                            {line}
+                          </p>
+                          <span
+                            className="final-cover-mask pointer-events-none absolute inset-0 bg-[var(--color-navy)]"
+                            aria-hidden="true"
+                          />
+                        </div>
+                      ))}
                       <div className="relative overflow-hidden">
-                        <p>{leaderBioLines[0]}</p>
+                        <p className="font-[family-name:var(--font-logo)] font-semibold text-[#0C0C0E] leading-[1.55] max-w-[34ch] text-[clamp(15px,1.25vw,22px)]">
+                          {leaderBioLines[0]}
+                        </p>
                         <span
                           className="final-cover-mask pointer-events-none absolute inset-0 bg-[var(--color-navy)]"
                           aria-hidden="true"
@@ -2058,15 +2069,6 @@ export function JourneyGallery() {
                           aria-hidden="true"
                         />
                       </div>
-                      {leaderBioLines.slice(1).map((line, idx) => (
-                        <div key={idx} className="relative overflow-hidden">
-                          <p>{line}</p>
-                          <span
-                            className="final-cover-mask pointer-events-none absolute inset-0 bg-[var(--color-navy)]"
-                            aria-hidden="true"
-                          />
-                        </div>
-                      ))}
                     </div>
                   </div>
                 </div>
@@ -2337,12 +2339,19 @@ export function JourneyGallery() {
                   </h3>
 
                   {/* 3. Bio / Description below name */}
-                  <div className="flex flex-col items-center gap-3 text-[15px] text-[var(--color-navy)]/80 leading-relaxed">
-                    <p>{leaderBioLines[0]}</p>
-                    <LeadershipMembershipRow centered />
+                  <div className="w-full flex flex-col items-start text-left gap-6">
                     {leaderBioLines.slice(1).map((line, idx) => (
-                      <p key={idx}>{line}</p>
+                      <p
+                        key={idx}
+                        className="font-serif italic font-normal text-[var(--color-orange)] text-2xl leading-[1.12]"
+                      >
+                        {line}
+                      </p>
                     ))}
+                    <p className="font-[family-name:var(--font-logo)] font-semibold text-[#0C0C0E] text-[15px] leading-[1.55]">
+                      {leaderBioLines[0]}
+                    </p>
+                    <LeadershipMembershipRow />
                   </div>
                 </div>
             </div>
@@ -2523,18 +2532,22 @@ export function JourneyGallery() {
                   </h3>
                 </div>
 
-                <div className="space-y-3 text-lg sm:text-xl text-[var(--color-navy)]/80 leading-relaxed">
+                <div className="flex flex-col items-start text-left gap-6">
+                  {leaderBioLines.slice(1).map((line, idx) => (
+                    <div key={idx} className="relative overflow-hidden">
+                      <p className="mobile-final-desc-line font-serif italic font-normal text-[var(--color-orange)] text-4xl sm:text-5xl leading-[1.08]">
+                        {line}
+                      </p>
+                    </div>
+                  ))}
                   <div className="relative overflow-hidden">
-                    <p className="mobile-final-desc-line">{leaderBioLines[0]}</p>
+                    <p className="mobile-final-desc-line font-[family-name:var(--font-logo)] font-semibold text-[#0C0C0E] text-base sm:text-lg leading-[1.55] max-w-[38ch]">
+                      {leaderBioLines[0]}
+                    </p>
                   </div>
                   <div className="relative overflow-hidden">
                     <LeadershipMembershipRow className="mobile-final-desc-line" />
                   </div>
-                  {leaderBioLines.slice(1).map((line, idx) => (
-                    <div key={idx} className="relative overflow-hidden">
-                      <p className="mobile-final-desc-line">{line}</p>
-                    </div>
-                  ))}
                 </div>
               </div>
             </div>

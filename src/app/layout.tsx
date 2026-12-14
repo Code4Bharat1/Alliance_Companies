@@ -28,7 +28,7 @@ const instrumentSerif = Instrument_Serif({
 const montserrat = Montserrat({
   variable: "--font-logo",
   subsets: ["latin"],
-  weight: ["500", "600"],
+  weight: ["500", "600", "700"],
   display: "block",
   preload: true,
   adjustFontFallback: true,
