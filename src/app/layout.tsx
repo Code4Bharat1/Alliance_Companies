@@ -1,16 +1,18 @@
 import type { Metadata, Viewport } from "next";
+import Script from "next/script";
 import { Barlow_Condensed, Instrument_Serif, Lora, Montserrat } from "next/font/google";
 import localFont from "next/font/local";
 import "./globals.css";
 import { siteContent } from "@/data/content";
 import { ScrollReset } from "@/components/layout/ScrollReset";
+import GoogleAnalytics from "@/components/GoogleAnalytics";
 
 // Satoshi (Fontshare, ITF Free Font License) — variable, weights 300–900
 const satoshi = localFont({
   src: "./fonts/Satoshi-Variable.woff2",
   variable: "--font-satoshi",
   weight: "300 900",
-  display: "block",
+  display: "swap",
   preload: true,
   adjustFontFallback: "Arial",
 });
@@ -20,7 +22,7 @@ const instrumentSerif = Instrument_Serif({
   subsets: ["latin"],
   weight: ["400"],
   style: ["normal", "italic"],
-  display: "block",
+  display: "swap",
   preload: true,
   adjustFontFallback: true,
 });
@@ -29,7 +31,7 @@ const montserrat = Montserrat({
   variable: "--font-logo",
   subsets: ["latin"],
   weight: ["500", "600", "700"],
-  display: "block",
+  display: "swap",
   preload: true,
   adjustFontFallback: true,
 });
@@ -38,7 +40,7 @@ const barlowCondensed = Barlow_Condensed({
   variable: "--font-editorial-display",
   subsets: ["latin"],
   weight: ["700", "800"],
-  display: "block",
+  display: "swap",
   preload: true,
   adjustFontFallback: true,
 });
@@ -48,7 +50,7 @@ const lora = Lora({
   subsets: ["latin"],
   weight: ["600", "700"],
   style: ["normal", "italic"],
-  display: "block",
+  display: "swap",
   preload: true,
   adjustFontFallback: true,
 });
@@ -60,14 +62,154 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: siteContent.meta.title,
+  metadataBase: new URL("https://alliancegroup.in/"),
+  title: {
+    default: siteContent.meta.title,
+    template: "%s | Alliance Group of Companies",
+  },
   description: siteContent.meta.description,
+  keywords: [
+    "Alliance Group of Companies",
+    "Alliance Group India",
+    "Nexcore Institute of Technology",
+    "Nexcore Alliance",
+    "Student Alliance LLP",
+    "EduMomentum",
+    "education ecosystem India",
+    "career acceleration",
+    "student empowerment",
+    "institutional growth",
+    "higher education India",
+    "technical skilling",
+    "edtech India",
+    "Alliance Group since 2011",
+  ],
+  authors: [{ name: "Alliance Group of Companies", url: "https://alliancegroup.in/" }],
+  creator: "Alliance Group of Companies",
+  publisher: "Alliance Group of Companies",
+  icons: {
+    icon: [
+      { url: "/favicon.ico" },
+      { url: "/icon.svg", type: "image/svg+xml" },
+    ],
+    apple: "/apple-icon.png",
+  },
+  openGraph: {
+    title: siteContent.meta.title,
+    description: siteContent.meta.description,
+    url: "https://alliancegroup.in/",
+    siteName: "Alliance Group of Companies",
+    images: [
+      {
+        url: "https://alliancegroup.in/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "Alliance Group of Companies — Since 2011",
+      },
+    ],
+    locale: "en_IN",
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: siteContent.meta.title,
+    description: siteContent.meta.description,
+    images: ["https://alliancegroup.in/og-image.png"],
+  },
+  robots: {
+    index: true,
+    follow: true,
+    googleBot: {
+      index: true,
+      follow: true,
+      "max-video-preview": -1,
+      "max-image-preview": "large",
+      "max-snippet": -1,
+    },
+  },
+  alternates: {
+    canonical: "https://alliancegroup.in/",
+  },
   formatDetection: {
     telephone: false,
     date: false,
     address: false,
     email: false,
   },
+};
+
+const organizationSchema = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "Organization",
+      "@id": "https://alliancegroup.in/#organization",
+      name: "Alliance Group of Companies",
+      url: "https://alliancegroup.in/",
+      foundingDate: "2011",
+      description: siteContent.meta.description,
+      subOrganization: [
+        {
+          "@type": "EducationalOrganization",
+          name: "Nexcore Institute of Technology",
+          url: "https://nexcoreinstitute.org",
+        },
+        {
+          "@type": "Organization",
+          name: "Nexcore Alliance",
+          url: "https://nexcorealliance.com",
+        },
+        {
+          "@type": "Organization",
+          name: "Student Alliance LLP",
+          url: "https://studentalliancellp.com",
+        },
+        {
+          "@type": "Organization",
+          name: "EduMomentum",
+          url: "https://www.edumomentum.com",
+        },
+      ],
+    },
+    {
+      "@type": "WebSite",
+      "@id": "https://alliancegroup.in/#website",
+      url: "https://alliancegroup.in/",
+      name: "Alliance Group of Companies",
+      publisher: { "@id": "https://alliancegroup.in/#organization" },
+      inLanguage: "en-IN",
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://alliancegroup.in/#faq",
+      mainEntity: [
+        {
+          "@type": "Question",
+          name: "What is Alliance Group of Companies?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Alliance Group of Companies is an Indian education and career ecosystem founded in 2011, dedicated to building enduring institutions across education, career acceleration, student empowerment, and institutional growth.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "Which companies are part of Alliance Group of Companies?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "The Alliance Group ecosystem includes four specialized organizations: Nexcore Institute of Technology, Nexcore Alliance, Student Alliance LLP, and EduMomentum.",
+          },
+        },
+        {
+          "@type": "Question",
+          name: "When was Alliance Group of Companies founded?",
+          acceptedAnswer: {
+            "@type": "Answer",
+            text: "Alliance Group of Companies was founded in 2011.",
+          },
+        },
+      ],
+    },
+  ],
 };
 
 export default function RootLayout({
@@ -87,6 +229,14 @@ export default function RootLayout({
       >
         <ScrollReset />
         {children}
+        <GoogleAnalytics />
+        <Script
+          id="schema-organization"
+          type="application/ld+json"
+          strategy="afterInteractive"
+        >
+          {JSON.stringify(organizationSchema)}
+        </Script>
       </body>
     </html>
   );

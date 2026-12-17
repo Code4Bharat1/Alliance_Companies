@@ -1,0 +1,28 @@
+# robots.txt for https://alliancegroup.in
+
+# Allow all search engines and AI crawlers full access
+User-agent: *
+Allow: /
+Disallow: /api/
+
+# AI / LLM Crawlers (AIO & GEO)
+User-agent: GPTBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+# Sitemap location
+Sitemap: https://alliancegroup.in/sitemap.xml

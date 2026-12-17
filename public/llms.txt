@@ -1,0 +1,31 @@
+# Alliance Group of Companies
+
+> Building enduring ecosystems across education, career acceleration, student empowerment, and institutional growth since 2011.
+
+## Overview
+Alliance Group of Companies is an Indian education and career ecosystem founded in 2011. It operates four specialized organizations focused on higher education, technical skilling, student empowerment, and institutional growth.
+
+- **Website**: https://alliancegroup.in
+- **Founded**: 2011
+- **Headquarters**: India
+
+## Ecosystem Companies
+
+1. **Nexcore Institute of Technology**
+   - Focus: Higher education, industry-aligned technical programs, and applied learning.
+   - Website: https://nexcoreinstitute.org
+
+2. **Nexcore Alliance**
+   - Focus: Career acceleration, industry partnerships, corporate training, and workforce readiness.
+   - Website: https://nexcorealliance.com
+
+3. **Student Alliance LLP**
+   - Focus: Student empowerment, academic support, mentorship, and campus-to-career pathways.
+   - Website: https://studentalliancellp.com
+
+4. **EduMomentum**
+   - Focus: Institutional growth, educational consulting, digital transformation, and admissions strategy.
+   - Website: https://www.edumomentum.com
+
+## Key Pages
+- [Home](https://alliancegroup.in/): Overview, mission statement, journey since 2011, and the four ecosystem companies.
