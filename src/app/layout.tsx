@@ -62,7 +62,7 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  metadataBase: new URL("https://alliancegroup.in/"),
+  metadataBase: new URL("https://alliancecompanies.in/"),
   title: {
     default: siteContent.meta.title,
     template: "%s | Alliance Group of Companies",
@@ -84,7 +84,7 @@ export const metadata: Metadata = {
     "edtech India",
     "Alliance Group since 2011",
   ],
-  authors: [{ name: "Alliance Group of Companies", url: "https://alliancegroup.in/" }],
+  authors: [{ name: "Alliance Group of Companies", url: "https://alliancecompanies.in/" }],
   creator: "Alliance Group of Companies",
   publisher: "Alliance Group of Companies",
   icons: {
@@ -97,11 +97,11 @@ export const metadata: Metadata = {
   openGraph: {
     title: siteContent.meta.title,
     description: siteContent.meta.description,
-    url: "https://alliancegroup.in/",
+    url: "https://alliancecompanies.in/",
     siteName: "Alliance Group of Companies",
     images: [
       {
-        url: "https://alliancegroup.in/og-image.png",
+        url: "https://alliancecompanies.in/og-image.png",
         width: 1200,
         height: 630,
         alt: "Alliance Group of Companies — Since 2011",
@@ -114,7 +114,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: siteContent.meta.title,
     description: siteContent.meta.description,
-    images: ["https://alliancegroup.in/og-image.png"],
+    images: ["https://alliancecompanies.in/og-image.png"],
   },
   robots: {
     index: true,
@@ -128,7 +128,7 @@ export const metadata: Metadata = {
     },
   },
   alternates: {
-    canonical: "https://alliancegroup.in/",
+    canonical: "https://alliancecompanies.in/",
   },
   formatDetection: {
     telephone: false,
@@ -143,9 +143,9 @@ const organizationSchema = {
   "@graph": [
     {
       "@type": "Organization",
-      "@id": "https://alliancegroup.in/#organization",
+      "@id": "https://alliancecompanies.in/#organization",
       name: "Alliance Group of Companies",
-      url: "https://alliancegroup.in/",
+      url: "https://alliancecompanies.in/",
       foundingDate: "2011",
       description: siteContent.meta.description,
       subOrganization: [
@@ -173,15 +173,15 @@ const organizationSchema = {
     },
     {
       "@type": "WebSite",
-      "@id": "https://alliancegroup.in/#website",
-      url: "https://alliancegroup.in/",
+      "@id": "https://alliancecompanies.in/#website",
+      url: "https://alliancecompanies.in/",
       name: "Alliance Group of Companies",
-      publisher: { "@id": "https://alliancegroup.in/#organization" },
+      publisher: { "@id": "https://alliancecompanies.in/#organization" },
       inLanguage: "en-IN",
     },
     {
       "@type": "FAQPage",
-      "@id": "https://alliancegroup.in/#faq",
+      "@id": "https://alliancecompanies.in/#faq",
       mainEntity: [
         {
           "@type": "Question",

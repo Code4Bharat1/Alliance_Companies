@@ -5,7 +5,7 @@
 ## Overview
 Alliance Group of Companies is an Indian education and career ecosystem founded in 2011. It operates four specialized organizations focused on higher education, technical skilling, student empowerment, and institutional growth.
 
-- **Website**: https://alliancegroup.in
+- **Website**: https://alliancecompanies.in
 - **Founded**: 2011
 - **Headquarters**: India
 
@@ -28,4 +28,4 @@ Alliance Group of Companies is an Indian education and career ecosystem founded 
    - Website: https://www.edumomentum.com
 
 ## Key Pages
-- [Home](https://alliancegroup.in/): Overview, mission statement, journey since 2011, and the four ecosystem companies.
+- [Home](https://alliancecompanies.in/): Overview, mission statement, journey since 2011, and the four ecosystem companies.

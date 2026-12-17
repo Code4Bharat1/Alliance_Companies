@@ -13,16 +13,16 @@ export const metadata: Metadata = {
   title: siteContent.meta.title,
   description: siteContent.meta.description,
   alternates: {
-    canonical: "https://alliancegroup.in/",
+    canonical: "https://alliancecompanies.in/",
   },
   openGraph: {
     title: siteContent.meta.title,
     description: siteContent.meta.description,
-    url: "https://alliancegroup.in/",
+    url: "https://alliancecompanies.in/",
     siteName: "Alliance Group of Companies",
     images: [
       {
-        url: "https://alliancegroup.in/og-image.png",
+        url: "https://alliancecompanies.in/og-image.png",
         width: 1200,
         height: 630,
         alt: "Alliance Group of Companies — Since 2011",

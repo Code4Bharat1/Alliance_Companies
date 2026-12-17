@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 
 export async function GET() {
-  const baseUrl = "https://alliancegroup.in";
+  const baseUrl = "https://alliancecompanies.in";
 
   const urls = [
     { path: "", priority: "1.0", changefreq: "weekly" },
